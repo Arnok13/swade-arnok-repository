@@ -20,6 +20,7 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 - PJ non conforme : enregistrable, clairement identifié, non exportable (JSON, puis PDF).
 - Changement des règles d'un univers : les personnages sont revérifiés et signalés, jamais modifiés.
 - Export vers Foundry VTT : option future.
+- Thèmes visuels par grand type d'univers (Fantasy, Western, Science-fiction, Horreur, Super-pouvoirs…) : l'univers porte son thème, choisi indépendamment de ses compagnons. La liste doit rester extensible.
 
 ## Étapes
 
