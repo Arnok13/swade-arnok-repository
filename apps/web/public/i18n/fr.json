@@ -1,9 +1,86 @@
 {
-  "app": { "title": "Dépôt de personnages SWADE" },
-  "nav": { "universes": "Univers", "menu": "Menu" },
-  "language": { "label": "Langue", "fr": "Français", "en": "Anglais" },
+  "app": {
+    "title": "Dépôt de personnages SWADE"
+  },
+  "nav": {
+    "universes": "Univers",
+    "menu": "Menu"
+  },
+  "language": {
+    "label": "Langue",
+    "fr": "Français",
+    "en": "Anglais"
+  },
   "universes": {
     "title": "Univers",
-    "empty": "Aucun univers pour le moment."
+    "empty": "Aucun univers pour le moment.",
+    "create": "Nouvel univers",
+    "edit": "Modifier l’univers",
+    "name": "Nom",
+    "description": "Description",
+    "theme": "Thème",
+    "companions": "Compagnons",
+    "rules": "Règles d’univers",
+    "rulesHint": "Une règle sans effet reste un simple rappel pour le MJ.",
+    "ruleName": "Nom de la règle",
+    "addRule": "Ajouter une règle",
+    "removeRule": "Supprimer la règle",
+    "addEffect": "Ajouter un effet",
+    "removeEffect": "Supprimer l’effet",
+    "target": "Effet",
+    "amount": "Modificateur",
+    "budget": "Budget de création",
+    "deleteTitle": "Supprimer l’univers ?",
+    "deleteMessage": "« {{ name }} » sera définitivement supprimé."
+  },
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "edit": "Modifier"
+  },
+  "themes": {
+    "neutral": "Neutre",
+    "fantasy": "Fantasy",
+    "western": "Western",
+    "scifi": "Science-fiction",
+    "horror": "Horreur",
+    "superpowers": "Super-pouvoirs"
+  },
+  "companions": {
+    "fantasy": "Fantasy",
+    "scifi": "Science-fiction"
+  },
+  "effects": {
+    "attributePoints": "Points d’attributs",
+    "skillPoints": "Points de compétences",
+    "freeEdges": "Atouts gratuits",
+    "maxHindrancePoints": "Maximum de points de Handicaps"
+  },
+  "errors": {
+    "server": "Le serveur ne répond pas. Vérifiez que l’application est bien lancée.",
+    "notFound": "Cet univers n’existe pas ou plus.",
+    "universe": {
+      "invalid": "La saisie est invalide.",
+      "name": {
+        "required": "Le nom de l’univers est obligatoire.",
+        "too-long": "Le nom de l’univers ne doit pas dépasser 80 caractères.",
+        "taken": "Un univers porte déjà ce nom."
+      },
+      "theme": {
+        "unknown": "Thème inconnu."
+      },
+      "companion": {
+        "unknown": "Compagnon non pris en charge."
+      },
+      "rule": {
+        "name": {
+          "required": "Chaque règle doit avoir un nom."
+        },
+        "effect": {
+          "invalid": "Chaque effet doit avoir un type et un modificateur entier non nul, entre -100 et 100."
+        }
+      }
+    }
   }
 }

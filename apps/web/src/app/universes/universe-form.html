@@ -1,0 +1,114 @@
+<ng-container *transloco="let t">
+  <h2>
+    <mat-icon>{{ themeIcons[form.controls.theme.value] }}</mat-icon>
+    {{ t(id() ? 'universes.edit' : 'universes.create') }}
+  </h2>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    @if (ready()) {
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <mat-form-field>
+            <mat-label>{{ t('universes.name') }}</mat-label>
+            <input matInput formControlName="name" [maxlength]="nameMaxLength" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('universes.description') }}</mat-label>
+            <textarea matInput formControlName="description" rows="3"></textarea>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('universes.theme') }}</mat-label>
+            <mat-select formControlName="theme">
+              @for (theme of themeNames; track theme) {
+                <mat-option [value]="theme">
+                  <mat-icon>{{ themeIcons[theme] }}</mat-icon>
+                  {{ t('themes.' + theme) }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <h3>{{ t('universes.companions') }}</h3>
+          <mat-chip-listbox formControlName="companions" multiple [attr.aria-label]="t('universes.companions')">
+            @for (companion of companionNames; track companion) {
+              <mat-chip-option [value]="companion">{{ t('companions.' + companion) }}</mat-chip-option>
+            }
+          </mat-chip-listbox>
+        </mat-card-content>
+      </mat-card>
+
+      <h3>{{ t('universes.rules') }}</h3>
+      <p class="hint">{{ t('universes.rulesHint') }}</p>
+
+      <div formArrayName="rules">
+        @for (rule of form.controls.rules.controls; track rule; let r = $index) {
+          <mat-card appearance="outlined" [formGroupName]="r">
+            <mat-card-content>
+              <div class="row">
+                <mat-form-field class="grow">
+                  <mat-label>{{ t('universes.ruleName') }}</mat-label>
+                  <input matInput formControlName="name" />
+                </mat-form-field>
+                <button matIconButton type="button" [attr.aria-label]="t('universes.removeRule')" (click)="form.controls.rules.removeAt(r)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+              <mat-form-field>
+                <mat-label>{{ t('universes.description') }}</mat-label>
+                <textarea matInput formControlName="description" rows="2"></textarea>
+              </mat-form-field>
+
+              <div formArrayName="effects">
+                @for (effect of rule.controls.effects.controls; track effect; let e = $index) {
+                  <div class="row" [formGroupName]="e">
+                    <mat-form-field class="grow">
+                      <mat-label>{{ t('universes.target') }}</mat-label>
+                      <mat-select formControlName="target">
+                        @for (target of targets; track target) {
+                          <mat-option [value]="target">{{ t('effects.' + target) }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                    <mat-form-field class="amount">
+                      <mat-label>{{ t('universes.amount') }}</mat-label>
+                      <input matInput type="number" step="1" formControlName="amount" />
+                    </mat-form-field>
+                    <button matIconButton type="button" [attr.aria-label]="t('universes.removeEffect')" (click)="rule.controls.effects.removeAt(e)">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                }
+              </div>
+              <button matButton type="button" data-action="add-effect" (click)="addEffect(rule)">
+                <mat-icon>add</mat-icon>{{ t('universes.addEffect') }}
+              </button>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+      <button matButton="outlined" type="button" data-action="add-rule" (click)="addRule()">
+        <mat-icon>add</mat-icon>{{ t('universes.addRule') }}
+      </button>
+
+      <h3>{{ t('universes.budget') }}</h3>
+      <dl class="budget">
+        @for (target of targets; track target) {
+          <div [attr.data-budget]="target">
+            <dt>{{ t('effects.' + target) }}</dt>
+            <dd>{{ budget()[target] }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    @for (code of errors(); track code) {
+      <p class="error" role="alert">{{ t('errors.' + code) }}</p>
+    }
+
+    <div class="actions">
+      <a matButton routerLink="/universes">{{ t('common.cancel') }}</a>
+      @if (ready()) {
+        <button matButton="filled" type="submit" data-action="save" [disabled]="saving()">{{ t('common.save') }}</button>
+      }
+    </div>
+  </form>
+</ng-container>

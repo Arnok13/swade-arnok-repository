@@ -1,0 +1,36 @@
+@use 'sass:list';
+@use '@angular/material' as mat;
+
+// Un thème = une palette et une police de titres ; le texte courant reste en Roboto.
+// `data-theme` se pose sur la page entière ou sur un seul élément (cartes de la liste).
+$themes: (
+  'neutral': (mat.$violet-palette, Roboto),
+  'fantasy': (mat.$green-palette, Cinzel),
+  'western': (mat.$orange-palette, Rye),
+  'scifi': (mat.$cyan-palette, Orbitron),
+  'horror': (mat.$red-palette, Creepster),
+  'superpowers': (mat.$blue-palette, Bangers),
+);
+
+@each $name, $theme in $themes {
+  $palette: list.nth($theme, 1);
+  $title-font: list.nth($theme, 2);
+  $selector: "[data-theme='#{$name}']";
+
+  @if $name == 'neutral' {
+    $selector: "html, #{$selector}";
+  }
+
+  #{$selector} {
+    @include mat.theme(
+      (
+        color: $palette,
+        typography: (
+          plain-family: Roboto,
+          brand-family: $title-font,
+        ),
+        density: 0,
+      )
+    );
+  }
+}

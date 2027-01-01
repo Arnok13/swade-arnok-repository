@@ -34,6 +34,11 @@
               "@fontsource/roboto/400.css",
               "@fontsource/roboto/500.css",
               "material-icons/iconfont/filled.css",
+              "@fontsource/cinzel/400.css",
+              "@fontsource/rye/400.css",
+              "@fontsource/orbitron/400.css",
+              "@fontsource/creepster/400.css",
+              "@fontsource/bangers/400.css",
               "src/styles.scss"
             ]
           },

@@ -1,9 +1,86 @@
 {
-  "app": { "title": "SWADE character repository" },
-  "nav": { "universes": "Settings", "menu": "Menu" },
-  "language": { "label": "Language", "fr": "French", "en": "English" },
+  "app": {
+    "title": "SWADE character repository"
+  },
+  "nav": {
+    "universes": "Settings",
+    "menu": "Menu"
+  },
+  "language": {
+    "label": "Language",
+    "fr": "French",
+    "en": "English"
+  },
   "universes": {
     "title": "Settings",
-    "empty": "No setting yet."
+    "empty": "No setting yet.",
+    "create": "New setting",
+    "edit": "Edit setting",
+    "name": "Name",
+    "description": "Description",
+    "theme": "Theme",
+    "companions": "Companions",
+    "rules": "Setting rules",
+    "rulesHint": "A rule without effect is only a reminder for the GM.",
+    "ruleName": "Rule name",
+    "addRule": "Add a rule",
+    "removeRule": "Remove the rule",
+    "addEffect": "Add an effect",
+    "removeEffect": "Remove the effect",
+    "target": "Effect",
+    "amount": "Modifier",
+    "budget": "Creation budget",
+    "deleteTitle": "Delete the setting?",
+    "deleteMessage": "“{{ name }}” will be permanently deleted."
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit"
+  },
+  "themes": {
+    "neutral": "Neutral",
+    "fantasy": "Fantasy",
+    "western": "Western",
+    "scifi": "Science fiction",
+    "horror": "Horror",
+    "superpowers": "Super powers"
+  },
+  "companions": {
+    "fantasy": "Fantasy",
+    "scifi": "Science fiction"
+  },
+  "effects": {
+    "attributePoints": "Attribute points",
+    "skillPoints": "Skill points",
+    "freeEdges": "Free Edges",
+    "maxHindrancePoints": "Maximum Hindrance points"
+  },
+  "errors": {
+    "server": "The server is not responding. Check that the application is running.",
+    "notFound": "This setting does not exist anymore.",
+    "universe": {
+      "invalid": "The input is invalid.",
+      "name": {
+        "required": "The setting name is required.",
+        "too-long": "The setting name must not exceed 80 characters.",
+        "taken": "A setting already has this name."
+      },
+      "theme": {
+        "unknown": "Unknown theme."
+      },
+      "companion": {
+        "unknown": "Unsupported companion."
+      },
+      "rule": {
+        "name": {
+          "required": "Every rule needs a name."
+        },
+        "effect": {
+          "invalid": "Every effect needs a type and a non zero whole modifier, between -100 and 100."
+        }
+      }
+    }
   }
 }

@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -11,7 +13,7 @@ describe('App', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       imports: [App, provideTranslocoTesting()],
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     });
   });
 
@@ -29,6 +31,8 @@ describe('App', () => {
   it('opens on the universe list', async () => {
     const harness = await RouterTestingHarness.create('/');
 
+    TestBed.inject(HttpTestingController).expectOne('/api/universes').flush([]);
+    await harness.fixture.whenStable();
     expect(harness.routeNativeElement?.textContent).toContain('Aucun univers pour le moment.');
   });
 });

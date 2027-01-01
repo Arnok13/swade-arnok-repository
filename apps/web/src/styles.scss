@@ -1,15 +1,7 @@
-@use '@angular/material' as mat;
+@use './themes';
 
 html {
   color-scheme: light dark;
-
-  @include mat.theme(
-    (
-      color: mat.$violet-palette,
-      typography: Roboto,
-      density: 0,
-    )
-  );
 }
 
 body {
@@ -17,4 +9,8 @@ body {
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-large);
+}
+
+h2 {
+  font: var(--mat-sys-headline-small);
 }

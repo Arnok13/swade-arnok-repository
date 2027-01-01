@@ -1,28 +1,48 @@
-import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
+import type { Universe } from '@swade-repo/rules';
+import { errorCodes } from '../core/error-codes';
+import { THEME_ICONS } from '../core/themes';
+import { ConfirmDelete } from './confirm-delete';
+import { UniverseApi } from './universe-api';
 
 @Component({
-  imports: [MatCardModule, MatIconModule, TranslocoDirective],
-  template: `
-    <ng-container *transloco="let t">
-      <h2>{{ t('universes.title') }}</h2>
-      <mat-card appearance="outlined">
-        <mat-card-content class="empty">
-          <mat-icon>public_off</mat-icon>
-          <p>{{ t('universes.empty') }}</p>
-        </mat-card-content>
-      </mat-card>
-    </ng-container>
-  `,
-  styles: `
-    .empty {
-      display: grid;
-      justify-items: center;
-      padding-block: 3rem;
-      color: var(--mat-sys-on-surface-variant);
-    }
-  `,
+  imports: [MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, RouterLink, TranslocoDirective],
+  templateUrl: './universe-list.html',
+  styleUrl: './universe-list.scss',
 })
-export class UniverseList {}
+export class UniverseList {
+  private readonly api = inject(UniverseApi);
+  private readonly dialog = inject(MatDialog);
+
+  protected readonly icons = THEME_ICONS;
+  protected readonly universes = signal<Universe[] | undefined>(undefined);
+  protected readonly errors = signal<string[]>([]);
+
+  constructor() {
+    this.api.list().subscribe({
+      next: (universes) => this.universes.set(universes),
+      error: (error: HttpErrorResponse) => this.errors.set(errorCodes(error)),
+    });
+  }
+
+  protected remove({ id, name }: Universe): void {
+    this.dialog
+      .open(ConfirmDelete, { data: { name } })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.api.remove(id).subscribe({
+          next: () => this.universes.update((all) => all?.filter((universe) => universe.id !== id)),
+          error: (error: HttpErrorResponse) => this.errors.set(errorCodes(error)),
+        });
+      });
+  }
+}
