@@ -1,0 +1,154 @@
+import type { Anomaly } from './conformity.js';
+import { type ElementKind, type GameElement, SOURCES, slug } from './content.js';
+import type { Companion } from './universe.js';
+
+/** Natures que le MJ consulte, ajoute et interdit ; les capacités suivent leur ascendance. */
+export const CATALOGUE_KINDS = ['ancestry', 'hindrance', 'skill', 'edge', 'power'] as const;
+export type CatalogueKind = (typeof CATALOGUE_KINDS)[number];
+
+export const ATTRIBUTES = ['agility', 'smarts', 'spirit', 'strength', 'vigor'] as const;
+export const DICE = [4, 6, 8, 10, 12] as const;
+export const RANKS = ['Novice', 'Seasoned', 'Veteran', 'Heroic', 'Legendary'] as const;
+export const SEVERITIES = ['minor', 'major', 'either'] as const;
+export const REQUIREMENT_TYPES = ['rank', 'attribute', 'skill', 'edge', 'other'] as const;
+
+export interface Requirement {
+  type: (typeof REQUIREMENT_TYPES)[number];
+  /** Attribut, ou clé de la compétence ou de l'Atout exigé. */
+  selector?: string;
+  /** Indice du rang, ou type de dé. */
+  value?: number;
+  label?: string;
+}
+
+export interface StoredElement {
+  id?: string;
+  source: GameElement['source'] | 'universe';
+  kind: ElementKind;
+  key: string;
+  name: string;
+  description: string;
+  data: Record<string, unknown>;
+}
+
+export interface CatalogueElement extends StoredElement {
+  /** Référence stable, utilisée pour les interdits. */
+  ref: string;
+  banned: boolean;
+}
+
+export interface Catalogue {
+  elements: CatalogueElement[];
+  /** Sources attendues par l'univers mais pas encore importées. */
+  missingSources: GameElement['source'][];
+}
+
+export type ElementInput = Pick<StoredElement, 'kind' | 'key' | 'name' | 'description' | 'data'>;
+
+const REF = new RegExp(`^(${CATALOGUE_KINDS.join('|')}):[a-z0-9-_]+$`, 'i');
+
+export const isElementRef = (ref: unknown): ref is string => typeof ref === 'string' && REF.test(ref);
+
+/** Base, puis compagnons de l'univers, puis éléments propres : le dernier l'emporte. */
+export function resolveCatalogue(
+  elements: readonly StoredElement[],
+  universe: { companions: readonly Companion[]; banned: readonly string[] },
+): CatalogueElement[] {
+  const order: StoredElement['source'][] = [
+    ...SOURCES.filter((source) => source === 'core' || universe.companions.includes(source as Companion)),
+    'universe',
+  ];
+  const banned = new Set(universe.banned);
+  const byRef = new Map<string, CatalogueElement[]>();
+
+  for (const source of order) {
+    const found = new Map<string, CatalogueElement[]>();
+    for (const element of elements) {
+      if (element.source !== source || element.kind === 'ability') continue;
+      const ref = `${element.kind}:${element.key}`;
+      found.set(ref, [...(found.get(ref) ?? []), { ...element, ref, banned: banned.has(ref) }]);
+    }
+    found.forEach((same, ref) => byRef.set(ref, same));
+  }
+
+  return [...byRef.values()].flat().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+/** Valide un élément propre à un univers ; `element` n'est défini que sans anomalie. */
+export function parseElement(input: unknown): { element?: ElementInput; anomalies: Anomaly[] } {
+  const raw = record(input);
+  const kind = CATALOGUE_KINDS.find((candidate) => candidate === raw['kind']);
+  if (!kind) return { anomalies: [error('element.invalid')] };
+
+  const codes = new Set<string>();
+  const name = text(raw['name']);
+  const key = slug(name);
+  if (!key) codes.add('element.name.required');
+  if (name.length > 80) codes.add('element.name.too-long');
+
+  const data = DATA[kind](record(raw['data']), codes);
+
+  if (codes.size) return { anomalies: [...codes].map(error) };
+  return { element: { kind, key, name, description: text(raw['description']), data }, anomalies: [] };
+}
+
+type Raw = Record<string, unknown>;
+
+const DATA: Record<CatalogueKind, (data: Raw, codes: Set<string>) => Raw> = {
+  edge: (data, codes) => ({
+    category: text(data['category']),
+    isArcaneBackground: data['isArcaneBackground'] === true,
+    requirements: list(data['requirements']).map((item) => requirement(record(item), codes)),
+  }),
+  hindrance: ({ severity }, codes) => {
+    check(oneOf(SEVERITIES, severity), codes);
+    return { severity };
+  },
+  skill: ({ attribute, isCoreSkill }, codes) => {
+    check(oneOf(ATTRIBUTES, attribute), codes);
+    return { attribute, isCoreSkill: isCoreSkill === true };
+  },
+  power: ({ rank, pp }, codes) => {
+    check(oneOf(RANKS, rank) && Number.isInteger(pp) && (pp as number) >= 0, codes);
+    return { rank, pp };
+  },
+  ancestry: (data, codes) => {
+    const grants = list(data['grants']).map((grant) => ({ name: text(record(grant)['name']) }));
+    check(grants.every((grant) => grant.name), codes);
+    return { grants };
+  },
+};
+
+function requirement({ type, selector, value, label }: Raw, codes: Set<string>): Requirement {
+  const target = text(selector);
+  const die = oneOf(DICE, value);
+  const parsed: Record<string, [boolean, Requirement]> = {
+    rank: [Number.isInteger(value) && RANKS[value as number] !== undefined, { type: 'rank', value: value as number }],
+    attribute: [die && oneOf(ATTRIBUTES, target), { type: 'attribute', selector: target, value: value as number }],
+    skill: [die && !!target, { type: 'skill', selector: target, value: value as number }],
+    edge: [!!target, { type: 'edge', selector: target }],
+    other: [!!text(label), { type: 'other', label: text(label) }],
+  };
+  const [valid, result] = parsed[String(type)] ?? [false, { type: 'other' }];
+  if (!valid) codes.add('element.requirement.invalid');
+  return result;
+}
+
+/** Les liens et images Foundry n'ont pas de sens hors de Foundry. */
+export function cleanDescription(html: string): string {
+  return html
+    .replace(/@\w+\[[^\]]*\](?:\{([^}]*)\})?/g, '$1')
+    .replace(/<img\b[^>]*>/gi, '')
+    .trim();
+}
+
+function check(valid: boolean, codes: Set<string>): void {
+  if (!valid) codes.add('element.data.invalid');
+}
+
+const oneOf = (values: readonly unknown[], value: unknown) => values.includes(value);
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const record = (value: unknown) =>
+  (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+const error = (code: string): Anomaly => ({ code, severity: 'error' });

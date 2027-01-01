@@ -1,0 +1,71 @@
+<ng-container *transloco="let t">
+  <h2>{{ t('content.title') }}</h2>
+  <p>{{ t('content.intro') }}</p>
+
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <form (submit)="$event.preventDefault(); analyse()">
+        <mat-form-field>
+          <mat-label>{{ t('content.path') }}</mat-label>
+          <input matInput [formControl]="path" spellcheck="false" />
+          <mat-hint>{{ t('content.pathHint') }}</mat-hint>
+        </mat-form-field>
+        <button matButton="filled" type="submit" data-action="scan" [disabled]="busy()">
+          <mat-icon>search</mat-icon>{{ t('content.scan') }}
+        </button>
+      </form>
+
+      @if (busy()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @for (code of errors(); track code) {
+        <p class="error" role="alert">{{ t('errors.' + code) }}</p>
+      }
+
+      @if (scan(); as found) {
+        @if (found.modules.length) {
+          <h3>{{ t('content.found') }}</h3>
+          <mat-chip-listbox multiple [formControl]="selected" [attr.aria-label]="t('content.found')">
+            @for (module of found.modules; track module.source) {
+              <mat-chip-option [value]="module.source">{{ module.title }} ({{ module.version }})</mat-chip-option>
+            }
+          </mat-chip-listbox>
+          <p class="hint">{{ t('content.english') }}</p>
+          <button matButton="filled" type="button" data-action="import" [disabled]="busy() || !selected.value.length" (click)="import(found.dataPath)">
+            <mat-icon>download</mat-icon>{{ t(busy() ? 'content.importing' : 'content.import') }}
+          </button>
+        } @else {
+          <p>{{ t('content.none') }}</p>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+
+  @if (imported(); as all) {
+    <h3>{{ t('content.imported') }}</h3>
+    @for (source of all; track source.source) {
+      <mat-card appearance="outlined" [attr.data-source]="source.source">
+        <mat-card-header>
+          <mat-card-title>{{ t('sources.' + source.source) }}</mat-card-title>
+          <mat-card-subtitle>
+            {{ t('content.version', { version: source.version, date: (source.importedAt | date: 'dd/MM/yyyy') }) }}
+          </mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <dl>
+            @for (kind of kinds; track kind) {
+              @if (source.counts[kind]) {
+                <div>
+                  <dt>{{ t('kinds.' + kind) }}</dt>
+                  <dd>{{ source.counts[kind] }}</dd>
+                </div>
+              }
+            }
+          </dl>
+        </mat-card-content>
+      </mat-card>
+    } @empty {
+      <p class="hint">{{ t('content.nothing') }}</p>
+    }
+  }
+</ng-container>

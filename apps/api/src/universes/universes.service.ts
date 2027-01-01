@@ -2,13 +2,17 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { InjectModel } from '@nestjs/mongoose';
 import { parseUniverse, type Universe, type UniverseInput } from '@swade-repo/rules';
 import mongoose, { type Model } from 'mongoose';
-import { NAME_COLLATION, UNIVERSE_MODEL, type UniverseDocument } from './universe.schema.js';
+import { ELEMENT_MODEL, type ElementRecord } from '../foundry/content.schema.js';
+import { NAME_COLLATION, UNIVERSE_MODEL, type UniverseDocument, type UniverseRecord } from './universe.schema.js';
 
 const DUPLICATE_KEY = 11000;
 
 @Injectable()
 export class UniversesService implements OnModuleInit {
-  constructor(@InjectModel(UNIVERSE_MODEL) private readonly universes: Model<UniverseInput>) {}
+  constructor(
+    @InjectModel(UNIVERSE_MODEL) private readonly universes: Model<UniverseRecord>,
+    @InjectModel(ELEMENT_MODEL) private readonly elements: Model<ElementRecord>,
+  ) {}
 
   /** L'index d'unicité doit exister avant la première écriture. */
   async onModuleInit(): Promise<void> {
@@ -40,6 +44,7 @@ export class UniversesService implements OnModuleInit {
 
   async remove(id: string): Promise<void> {
     found(await this.universes.findByIdAndDelete(checked(id)));
+    await this.elements.deleteMany({ universeId: id });
   }
 }
 

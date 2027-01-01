@@ -26,6 +26,7 @@
             </mat-chip-set>
           </mat-card-content>
           <mat-card-actions align="end">
+            <a matButton [routerLink]="[universe.id, 'catalogue']"><mat-icon>menu_book</mat-icon>{{ t('catalogue.open') }}</a>
             <a matButton [routerLink]="universe.id"><mat-icon>edit</mat-icon>{{ t('common.edit') }}</a>
             <button matButton type="button" data-action="delete" (click)="remove(universe)">
               <mat-icon>delete</mat-icon>{{ t('common.delete') }}

@@ -1,0 +1,78 @@
+<ng-container *transloco="let t">
+  <a matButton routerLink="/universes"><mat-icon>arrow_back</mat-icon>{{ t('catalogue.back') }}</a>
+  <h2>{{ t('catalogue.title', { name: universe()?.name ?? '' }) }}</h2>
+
+  @for (code of errors(); track code) {
+    <p class="error" role="alert">{{ t('errors.' + code) }}</p>
+  }
+
+  @if (catalogue(); as content) {
+    @if (content.missingSources.length) {
+      <div class="warning" role="status">
+        <span>{{ t('catalogue.missing', { sources: sourceNames(content.missingSources, t) }) }}</span>
+        <a matButton routerLink="/content">{{ t('catalogue.goImport') }}</a>
+      </div>
+    }
+
+    <mat-button-toggle-group [value]="kind()" (change)="kind.set($event.value)" hideSingleSelectionIndicator>
+      @for (nature of kinds; track nature) {
+        <mat-button-toggle [value]="nature" [attr.data-kind]="nature">{{ t('kinds.' + nature) }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+
+    <div class="tools">
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon>
+        <mat-label>{{ t('catalogue.search') }}</mat-label>
+        <input matInput data-field="search" [value]="search()" (input)="search.set($any($event.target).value)" />
+      </mat-form-field>
+      <button matButton="filled" type="button" data-action="add" (click)="edit()">
+        <mat-icon>add</mat-icon>{{ t('catalogue.add') }}
+      </button>
+    </div>
+    <p class="hint">{{ t('catalogue.count', { shown: shown().length, banned: bannedCount() }) }}</p>
+
+    <mat-accordion>
+      @for (element of shown(); track element.id ?? element.ref + element.source) {
+        <mat-expansion-panel [attr.data-ref]="element.ref" [class.banned]="element.banned">
+          <mat-expansion-panel-header>
+            <mat-panel-title>
+              <span class="element-name">{{ element.name }}</span>
+              <span class="badge" [class.own]="element.source === 'universe'">
+                {{ element.source === 'universe' ? t('catalogue.own') : t('sources.' + element.source) }}
+              </span>
+            </mat-panel-title>
+            <mat-panel-description>
+              <span class="summary">{{ summaryText(element, t) }}</span>
+              <mat-slide-toggle [checked]="!element.banned" (change)="toggle(element)" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                {{ t(element.banned ? 'catalogue.banned' : 'catalogue.allowed') }}
+              </mat-slide-toggle>
+            </mat-panel-description>
+          </mat-expansion-panel-header>
+
+          <ng-template matExpansionPanelContent>
+            @if (!element.description) {
+              <p class="hint">{{ t('catalogue.noDescription') }}</p>
+            } @else if (element.source === 'universe') {
+              <p class="typed">{{ element.description }}</p>
+            } @else {
+              <div [innerHTML]="clean(element.description)"></div>
+            }
+            @if (element.source === 'universe') {
+              <mat-action-row>
+                <button matButton type="button" data-action="edit" (click)="edit(element)">
+                  <mat-icon>edit</mat-icon>{{ t('common.edit') }}
+                </button>
+                <button matButton type="button" data-action="delete" (click)="remove(element)">
+                  <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                </button>
+              </mat-action-row>
+            }
+          </ng-template>
+        </mat-expansion-panel>
+      } @empty {
+        <p class="hint">{{ t('catalogue.empty') }}</p>
+      }
+    </mat-accordion>
+  }
+</ng-container>

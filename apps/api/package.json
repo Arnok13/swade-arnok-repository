@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json && concurrently -k -n tsc,node \"tsc -p tsconfig.build.json --watch --preserveWatchOutput\" \"node --watch dist/main.js\"",
-    "start": "node dist/main.js",
+    "start": "node dist/main.js --serve-web",
     "test": "tsc -p tsconfig.json && vitest run",
     "test:watch": "vitest"
   },
@@ -17,6 +17,8 @@
     "@nestjs/platform-express": "^12.8.0",
     "@swade-repo/rules": "^0.1.0",
     "classic-level": "^3.0.0",
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
     "mongoose": "^9.14.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "~7.8"
@@ -24,6 +26,8 @@
   "devDependencies": {
     "@nestjs/testing": "^12.8.0",
     "@swc/core": "^1.16.32",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/supertest": "^7.2.1",
     "concurrently": "^10.1.0",

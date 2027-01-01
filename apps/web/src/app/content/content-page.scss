@@ -1,0 +1,44 @@
+:host {
+  display: block;
+  max-width: 48rem;
+}
+
+mat-card {
+  margin-bottom: 1rem;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+
+  mat-form-field {
+    flex: 1;
+    min-width: 18rem;
+  }
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+
+  dt {
+    font: var(--mat-sys-label-medium);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--mat-sys-headline-small);
+  }
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

@@ -1,0 +1,80 @@
+:host {
+  display: block;
+  max-width: 60rem;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+
+  mat-form-field {
+    flex: 1;
+  }
+}
+
+mat-panel-title {
+  flex: 0 0 20rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+mat-panel-description {
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.summary {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+mat-slide-toggle {
+  flex: none;
+  min-width: 7rem;
+}
+
+.banned .element-name {
+  text-decoration: line-through;
+}
+
+.badge {
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--mat-sys-surface-container-highest);
+  font: var(--mat-sys-label-small);
+  white-space: nowrap;
+
+  &.own {
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+  }
+}
+
+.typed {
+  white-space: pre-wrap;
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 0.5rem;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

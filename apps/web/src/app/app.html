@@ -23,6 +23,10 @@
           <mat-icon matListItemIcon>public</mat-icon>
           <span matListItemTitle>{{ t('nav.universes') }}</span>
         </a>
+        <a mat-list-item routerLink="/content" routerLinkActive #content="routerLinkActive" [activated]="content.isActive">
+          <mat-icon matListItemIcon>library_books</mat-icon>
+          <span matListItemTitle>{{ t('nav.content') }}</span>
+        </a>
       </mat-nav-list>
     </mat-sidenav>
     <mat-sidenav-content class="content">

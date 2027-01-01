@@ -35,7 +35,7 @@ export class UniverseList {
 
   protected remove({ id, name }: Universe): void {
     this.dialog
-      .open(ConfirmDelete, { data: { name } })
+      .open(ConfirmDelete, { data: { title: 'universes.deleteTitle', name } })
       .afterClosed()
       .subscribe((confirmed) => {
         if (!confirmed) return;

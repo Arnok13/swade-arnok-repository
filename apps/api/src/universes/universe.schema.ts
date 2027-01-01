@@ -2,7 +2,8 @@ import type { UniverseInput } from '@swade-repo/rules';
 import mongoose, { type HydratedDocument } from 'mongoose';
 
 export const UNIVERSE_MODEL = 'Universe';
-export type UniverseDocument = HydratedDocument<UniverseInput>;
+export type UniverseRecord = UniverseInput & { banned: string[] };
+export type UniverseDocument = HydratedDocument<UniverseRecord>;
 
 /** Tri et unicité des noms sans tenir compte de la casse. */
 export const NAME_COLLATION = { locale: 'fr', strength: 2 };
@@ -17,13 +18,14 @@ const rule = new mongoose.Schema(
   { _id: false },
 );
 
-export const universeSchema = new mongoose.Schema<UniverseInput>(
+export const universeSchema = new mongoose.Schema<UniverseRecord>(
   {
     name: { type: String, required: true },
     description: { type: String, default: '' },
     theme: { type: String, required: true },
     companions: [{ type: String }],
     rules: [rule],
+    banned: [{ type: String }],
   },
   { timestamps: true },
 );

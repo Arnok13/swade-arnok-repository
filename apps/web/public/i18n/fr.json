@@ -4,7 +4,8 @@
   },
   "nav": {
     "universes": "Univers",
-    "menu": "Menu"
+    "menu": "Menu",
+    "content": "Contenu de jeu"
   },
   "language": {
     "label": "Langue",
@@ -81,6 +82,124 @@
           "invalid": "Chaque effet doit avoir un type et un modificateur entier non nul, entre -100 et 100."
         }
       }
+    },
+    "foundry": {
+      "path": {
+        "required": "Indiquez le dossier des données de Foundry.",
+        "invalid": "Ce dossier ne contient pas de données Foundry VTT."
+      },
+      "source": {
+        "required": "Choisissez au moins un module."
+      },
+      "module": {
+        "missing": "Un des modules choisis n’est pas installé."
+      },
+      "read-failed": "Lecture impossible des compendiums. Fermez Foundry puis réessayez."
+    },
+    "element": {
+      "invalid": "La saisie est invalide.",
+      "name": {
+        "required": "Le nom est obligatoire.",
+        "too-long": "Le nom ne doit pas dépasser 80 caractères.",
+        "taken": "Un élément propre à l’univers porte déjà ce nom."
+      },
+      "data": {
+        "invalid": "Complétez les caractéristiques de l’élément."
+      },
+      "requirement": {
+        "invalid": "Un prérequis est incomplet."
+      }
     }
+  },
+  "content": {
+    "title": "Contenu de jeu",
+    "intro": "Importez le contenu SWADE des modules installés sur votre Foundry VTT. Vos fichiers sont seulement lus, et le contenu reste dans votre base locale.",
+    "path": "Dossier des données de Foundry VTT",
+    "pathHint": "Le dossier qui contient « Data ». Dans Foundry : Configuration, « User Data Path ».",
+    "scan": "Analyser",
+    "found": "Modules trouvés",
+    "none": "Aucun module SWADE reconnu dans ce dossier.",
+    "import": "Importer la sélection",
+    "importing": "Import en cours…",
+    "imported": "Contenu importé",
+    "nothing": "Rien n’a encore été importé.",
+    "version": "Version {{ version }}, importée le {{ date }}",
+    "english": "Les éléments gardent la langue du module."
+  },
+  "sources": {
+    "core": "Livre de base",
+    "fantasy": "Compagnon Fantasy",
+    "scifi": "Compagnon Science-fiction"
+  },
+  "kinds": {
+    "ancestry": "Ascendances",
+    "ability": "Capacités",
+    "hindrance": "Handicaps",
+    "skill": "Compétences",
+    "edge": "Atouts",
+    "power": "Pouvoirs"
+  },
+  "catalogue": {
+    "open": "Catalogue",
+    "title": "Catalogue de {{ name }}",
+    "search": "Rechercher",
+    "count": "{{ shown }} élément(s), {{ banned }} interdit(s)",
+    "allowed": "Autorisé",
+    "banned": "Interdit",
+    "own": "Propre à l’univers",
+    "add": "Ajouter",
+    "empty": "Aucun élément à afficher.",
+    "missing": "Contenu non importé : {{ sources }}.",
+    "goImport": "Importer",
+    "noDescription": "Pas de description.",
+    "deleteTitle": "Supprimer l’élément ?",
+    "back": "Retour aux univers"
+  },
+  "element": {
+    "create": "Nouvel élément : {{ kind }}",
+    "edit": "Modifier l’élément",
+    "name": "Nom",
+    "description": "Description",
+    "severity": "Gravité",
+    "attribute": "Attribut lié",
+    "coreSkill": "Compétence de base",
+    "rank": "Rang",
+    "pp": "Points de pouvoir",
+    "grants": "Capacités (une par ligne)",
+    "category": "Catégorie",
+    "arcane": "Atout Arcanes",
+    "requirements": "Prérequis",
+    "addRequirement": "Ajouter un prérequis",
+    "removeRequirement": "Supprimer le prérequis",
+    "type": "Type",
+    "value": "Valeur",
+    "selector": "Cible",
+    "label": "Texte du prérequis"
+  },
+  "requirementTypes": {
+    "rank": "Rang",
+    "attribute": "Attribut",
+    "skill": "Compétence",
+    "edge": "Atout",
+    "other": "Autre"
+  },
+  "severities": {
+    "minor": "Mineur",
+    "major": "Majeur",
+    "either": "Mineur ou Majeur"
+  },
+  "attributes": {
+    "agility": "Agilité",
+    "smarts": "Intellect",
+    "spirit": "Âme",
+    "strength": "Force",
+    "vigor": "Vigueur"
+  },
+  "ranks": {
+    "Novice": "Novice",
+    "Seasoned": "Aguerri",
+    "Veteran": "Vétéran",
+    "Heroic": "Héroïque",
+    "Legendary": "Légendaire"
   }
 }

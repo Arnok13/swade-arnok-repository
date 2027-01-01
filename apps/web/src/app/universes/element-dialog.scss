@@ -1,0 +1,21 @@
+mat-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: 0.5rem !important;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+
+  mat-form-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

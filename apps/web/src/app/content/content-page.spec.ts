@@ -1,0 +1,76 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideTranslocoTesting } from '../testing/transloco-testing';
+import { ContentPage } from './content-page';
+
+const core = { source: 'core', title: 'Core Rules', version: '14.0' };
+
+describe('ContentPage', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ContentPage, provideTranslocoTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  async function render() {
+    const fixture = TestBed.createComponent(ContentPage);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/foundry/default-path').flush({ path: 'K:/Foundry/Data' });
+    http.expectOne('/api/foundry/imported').flush([]);
+    await fixture.whenStable();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const input = page.querySelector<HTMLInputElement>('input')!;
+    const click = async (action: string) => {
+      page.querySelector<HTMLElement>(`[data-action="${action}"]`)!.click();
+      await fixture.whenStable();
+    };
+    return { fixture, http, page, input, click };
+  }
+
+  it('suggests the usual Foundry folder', async () => {
+    const { input, page } = await render();
+
+    expect(input.value).toBe('K:/Foundry/Data');
+    expect(page.textContent).toContain('Rien n’a encore été importé.');
+  });
+
+  it('scans the folder given by the GM, imports the modules found and shows the result', async () => {
+    const { fixture, http, page, input, click } = await render();
+    input.value = 'D:/MyFoundry';
+    input.dispatchEvent(new Event('input'));
+
+    await click('scan');
+    const scan = http.expectOne('/api/foundry/scan');
+    expect(scan.request.body).toEqual({ path: 'D:/MyFoundry' });
+    scan.flush({ dataPath: 'D:/MyFoundry/Data', modules: [core] });
+    await fixture.whenStable();
+    expect(page.textContent).toContain('Core Rules');
+
+    await click('import');
+    const request = http.expectOne('/api/foundry/import');
+    expect(request.request.body).toEqual({ path: 'D:/MyFoundry/Data', sources: ['core'] });
+    request.flush([{ ...core, importedAt: '2027-01-01T10:00:00Z', counts: { edge: 138 } }]);
+    await fixture.whenStable();
+
+    http.expectOne('/api/foundry/imported').flush([{ ...core, importedAt: '2027-01-01T10:00:00Z', counts: { edge: 138 } }]);
+    await fixture.whenStable();
+    expect(page.querySelector('[data-source="core"]')?.textContent).toContain('138');
+    expect(page.querySelector('[data-source="core"]')?.textContent).toContain('Atouts');
+  });
+
+  it('explains a wrong folder', async () => {
+    const { fixture, http, page, click } = await render();
+
+    await click('scan');
+    http
+      .expectOne('/api/foundry/scan')
+      .flush({ anomalies: [{ code: 'foundry.path.invalid' }] }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+
+    expect(page.textContent).toContain('Ce dossier ne contient pas de données Foundry VTT.');
+  });
+});

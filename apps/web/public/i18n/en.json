@@ -4,7 +4,8 @@
   },
   "nav": {
     "universes": "Settings",
-    "menu": "Menu"
+    "menu": "Menu",
+    "content": "Game content"
   },
   "language": {
     "label": "Language",
@@ -81,6 +82,124 @@
           "invalid": "Every effect needs a type and a non zero whole modifier, between -100 and 100."
         }
       }
+    },
+    "foundry": {
+      "path": {
+        "required": "Enter the Foundry data folder.",
+        "invalid": "This folder contains no Foundry VTT data."
+      },
+      "source": {
+        "required": "Choose at least one module."
+      },
+      "module": {
+        "missing": "One of the chosen modules is not installed."
+      },
+      "read-failed": "The compendiums cannot be read. Close Foundry and try again."
+    },
+    "element": {
+      "invalid": "The input is invalid.",
+      "name": {
+        "required": "The name is required.",
+        "too-long": "The name must not exceed 80 characters.",
+        "taken": "An element of this setting already has this name."
+      },
+      "data": {
+        "invalid": "Complete the element details."
+      },
+      "requirement": {
+        "invalid": "A requirement is incomplete."
+      }
     }
+  },
+  "content": {
+    "title": "Game content",
+    "intro": "Import the SWADE content of the modules installed in your Foundry VTT. Your files are only read, and the content stays in your local database.",
+    "path": "Foundry VTT data folder",
+    "pathHint": "The folder containing “Data”. In Foundry: Setup, “User Data Path”.",
+    "scan": "Scan",
+    "found": "Modules found",
+    "none": "No supported SWADE module in this folder.",
+    "import": "Import selection",
+    "importing": "Importing…",
+    "imported": "Imported content",
+    "nothing": "Nothing has been imported yet.",
+    "version": "Version {{ version }}, imported on {{ date }}",
+    "english": "Elements keep the language of the module."
+  },
+  "sources": {
+    "core": "Core rules",
+    "fantasy": "Fantasy Companion",
+    "scifi": "Science Fiction Companion"
+  },
+  "kinds": {
+    "ancestry": "Ancestries",
+    "ability": "Abilities",
+    "hindrance": "Hindrances",
+    "skill": "Skills",
+    "edge": "Edges",
+    "power": "Powers"
+  },
+  "catalogue": {
+    "open": "Catalogue",
+    "title": "{{ name }} catalogue",
+    "search": "Search",
+    "count": "{{ shown }} element(s), {{ banned }} banned",
+    "allowed": "Allowed",
+    "banned": "Banned",
+    "own": "Setting own",
+    "add": "Add",
+    "empty": "Nothing to show.",
+    "missing": "Content not imported: {{ sources }}.",
+    "goImport": "Import",
+    "noDescription": "No description.",
+    "deleteTitle": "Delete the element?",
+    "back": "Back to settings"
+  },
+  "element": {
+    "create": "New element: {{ kind }}",
+    "edit": "Edit element",
+    "name": "Name",
+    "description": "Description",
+    "severity": "Severity",
+    "attribute": "Linked attribute",
+    "coreSkill": "Core skill",
+    "rank": "Rank",
+    "pp": "Power points",
+    "grants": "Abilities (one per line)",
+    "category": "Category",
+    "arcane": "Arcane Background",
+    "requirements": "Requirements",
+    "addRequirement": "Add a requirement",
+    "removeRequirement": "Remove the requirement",
+    "type": "Type",
+    "value": "Value",
+    "selector": "Target",
+    "label": "Requirement text"
+  },
+  "requirementTypes": {
+    "rank": "Rank",
+    "attribute": "Attribute",
+    "skill": "Skill",
+    "edge": "Edge",
+    "other": "Other"
+  },
+  "severities": {
+    "minor": "Minor",
+    "major": "Major",
+    "either": "Minor or Major"
+  },
+  "attributes": {
+    "agility": "Agility",
+    "smarts": "Smarts",
+    "spirit": "Spirit",
+    "strength": "Strength",
+    "vigor": "Vigor"
+  },
+  "ranks": {
+    "Novice": "Novice",
+    "Seasoned": "Seasoned",
+    "Veteran": "Veteran",
+    "Heroic": "Heroic",
+    "Legendary": "Legendary"
   }
 }

@@ -1,0 +1,142 @@
+<ng-container *transloco="let t">
+  <h2 mat-dialog-title>
+    {{ data.element ? t('element.edit') : t('element.create', { kind: t('kinds.' + data.kind) }) }}
+  </h2>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-dialog-content>
+      <mat-form-field>
+        <mat-label>{{ t('element.name') }}</mat-label>
+        <input matInput formControlName="name" maxlength="80" />
+      </mat-form-field>
+
+      @switch (data.kind) {
+        @case ('hindrance') {
+          <mat-form-field>
+            <mat-label>{{ t('element.severity') }}</mat-label>
+            <mat-select formControlName="severity">
+              @for (severity of severities; track severity) {
+                <mat-option [value]="severity">{{ t('severities.' + severity) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @case ('skill') {
+          <mat-form-field>
+            <mat-label>{{ t('element.attribute') }}</mat-label>
+            <mat-select formControlName="attribute">
+              @for (attribute of attributes; track attribute) {
+                <mat-option [value]="attribute">{{ t('attributes.' + attribute) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-checkbox formControlName="isCoreSkill">{{ t('element.coreSkill') }}</mat-checkbox>
+        }
+        @case ('power') {
+          <mat-form-field>
+            <mat-label>{{ t('element.rank') }}</mat-label>
+            <mat-select formControlName="rank">
+              @for (rank of ranks; track rank) {
+                <mat-option [value]="rank">{{ t('ranks.' + rank) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('element.pp') }}</mat-label>
+            <input matInput type="number" min="0" formControlName="pp" />
+          </mat-form-field>
+        }
+        @case ('ancestry') {
+          <mat-form-field>
+            <mat-label>{{ t('element.grants') }}</mat-label>
+            <textarea matInput formControlName="grants" rows="4"></textarea>
+          </mat-form-field>
+        }
+        @case ('edge') {
+          <mat-form-field>
+            <mat-label>{{ t('element.category') }}</mat-label>
+            <input matInput formControlName="category" />
+          </mat-form-field>
+          <mat-checkbox formControlName="isArcaneBackground">{{ t('element.arcane') }}</mat-checkbox>
+
+          <h3>{{ t('element.requirements') }}</h3>
+          <div formArrayName="requirements">
+            @for (requirement of form.controls.requirements.controls; track requirement; let r = $index) {
+              <div class="row" [formGroupName]="r">
+                <mat-form-field>
+                  <mat-label>{{ t('element.type') }}</mat-label>
+                  <mat-select formControlName="type">
+                    @for (type of requirementTypes; track type) {
+                      <mat-option [value]="type">{{ t('requirementTypes.' + type) }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+
+                @let type = requirement.controls.type.value;
+                @if (type === 'attribute' || type === 'skill' || type === 'edge') {
+                  <mat-form-field>
+                    <mat-label>{{ t('element.selector') }}</mat-label>
+                    <mat-select formControlName="selector">
+                      @if (type === 'attribute') {
+                        @for (attribute of attributes; track attribute) {
+                          <mat-option [value]="attribute">{{ t('attributes.' + attribute) }}</mat-option>
+                        }
+                      } @else {
+                        @for (target of type === 'skill' ? data.skills : data.edges; track $index) {
+                          <mat-option [value]="target.key">{{ target.name }}</mat-option>
+                        }
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                }
+                @if (type === 'rank' || type === 'attribute' || type === 'skill') {
+                  <mat-form-field>
+                    <mat-label>{{ t('element.value') }}</mat-label>
+                    <mat-select formControlName="value">
+                      @if (type === 'rank') {
+                        @for (rank of ranks; track rank) {
+                          <mat-option [value]="$index">{{ t('ranks.' + rank) }}</mat-option>
+                        }
+                      } @else {
+                        @for (die of dice; track die) {
+                          <mat-option [value]="die">d{{ die }}+</mat-option>
+                        }
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                }
+                @if (type === 'other') {
+                  <mat-form-field>
+                    <mat-label>{{ t('element.label') }}</mat-label>
+                    <input matInput formControlName="label" />
+                  </mat-form-field>
+                }
+                <button matIconButton type="button" [attr.aria-label]="t('element.removeRequirement')" (click)="form.controls.requirements.removeAt(r)">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+            }
+          </div>
+          <button matButton type="button" data-action="add-requirement" (click)="addRequirement()">
+            <mat-icon>add</mat-icon>{{ t('element.addRequirement') }}
+          </button>
+        }
+      }
+
+      <mat-form-field>
+        <mat-label>{{ t('element.description') }}</mat-label>
+        <textarea matInput formControlName="description" rows="4"></textarea>
+      </mat-form-field>
+
+      @for (code of errors(); track code) {
+        <p class="error" role="alert">{{ t('errors.' + code) }}</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close>{{ t('common.cancel') }}</button>
+      <button matButton="filled" type="submit" data-action="save-element" [disabled]="saving()">
+        {{ t('common.save') }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-container>

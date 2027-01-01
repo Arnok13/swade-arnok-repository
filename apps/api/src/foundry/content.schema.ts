@@ -1,0 +1,32 @@
+import type { ImportedSource, StoredElement } from '@swade-repo/rules';
+import mongoose from 'mongoose';
+
+export const ELEMENT_MODEL = 'Element';
+export const SOURCE_MODEL = 'ImportedSource';
+
+/** Élément importé, ou propre à un univers (`universeId`). */
+export type ElementRecord = Omit<StoredElement, 'id'> & { foundryId?: string; universeId?: string };
+
+export const elementSchema = new mongoose.Schema<ElementRecord>(
+  {
+    source: { type: String, required: true },
+    kind: { type: String, required: true },
+    key: { type: String, required: true },
+    foundryId: String,
+    universeId: String,
+    name: { type: String, required: true },
+    description: { type: String, default: '' },
+    data: { type: mongoose.Schema.Types.Mixed, default: {} },
+  },
+  { minimize: false },
+);
+elementSchema.index({ source: 1, kind: 1, key: 1 });
+elementSchema.index({ universeId: 1 });
+
+export const sourceSchema = new mongoose.Schema<ImportedSource>({
+  source: { type: String, required: true, unique: true },
+  title: String,
+  version: String,
+  importedAt: String,
+  counts: { type: mongoose.Schema.Types.Mixed, default: {} },
+});
