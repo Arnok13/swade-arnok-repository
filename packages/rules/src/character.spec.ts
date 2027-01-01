@@ -27,6 +27,10 @@ const catalogue = [
 ];
 const context = { budget: creationBudget([]), catalogue, abilities: [] as StoredElement[] };
 
+import { assess } from './conformity.js';
+
+import { displayStatus } from './conformity.js';
+
 describe('what the wizard needs to know', () => {
   it('matches « Arcane Background (X) » with the class edge named X', () => {
     const character = { ...newCharacter('pc', 'A'), edges: ['edge:wizardfc', 'edge:study'] };
@@ -145,5 +149,85 @@ describe('requirements with a skill filed as an edge', () => {
   it('reads it as the skill', () => {
     expect(codes(new Map())).toEqual(['requirement.any']);
     expect(codes(new Map([['skill:stealth', 6]]))).toEqual([]);
+  });
+});
+
+describe('physical description and backstory', () => {
+  const sheet = newCharacter('pc', 'Reg');
+
+  it('keeps both texts, line breaks included', () => {
+    const { character } = parseCharacter({ ...sheet, appearance: 'Grand.\nBalafré.', backstory: 'Né à Orth.' });
+
+    expect([character?.appearance, character?.backstory]).toEqual(['Grand.\nBalafré.', 'Né à Orth.']);
+  });
+
+  it('leaves them empty on older sheets', () => {
+    const { appearance: _a, backstory: _b, ...old } = sheet;
+
+    expect(parseCharacter(old).character).toMatchObject({ appearance: '', backstory: '' });
+  });
+
+  it('refuses a text that is too long or not a text', () => {
+    for (const appearance of ['a'.repeat(5001), 12]) {
+      expect(parseCharacter({ ...sheet, appearance }).anomalies.map((a) => a.code)).toEqual(['character.invalid']);
+    }
+  });
+});
+
+describe('blanket waiver for extra abilities', () => {
+  const ability = (name: string) => ({ code: 'ability.not-allowed', severity: 'error' as const, params: { name } });
+
+  it('covers every extra ability at once, and nothing else', () => {
+    const other = { code: 'requirement.rank', severity: 'error' as const, params: { name: 'C' } };
+
+    expect(assess('pc', [ability('A'), ability('B')], ['ability.not-allowed']).status).toBe('waived');
+    expect(assess('pc', [ability('A'), other], ['ability.not-allowed', 'requirement.rank']).status).toBe('non-compliant');
+  });
+});
+
+describe('occupation', () => {
+  const sheet = newCharacter('pc', 'Reg');
+
+  it('keeps a short free text, empty on older sheets', () => {
+    const { occupation: _o, ...old } = sheet;
+
+    expect(parseCharacter({ ...sheet, occupation: ' Cartographe ' }).character?.occupation).toBe('Cartographe');
+    expect(parseCharacter(old).character?.occupation).toBe('');
+  });
+
+  it('refuses a long text', () => {
+    expect(parseCharacter({ ...sheet, occupation: 'a'.repeat(81) }).anomalies.map((a) => a.code)).toEqual(['character.invalid']);
+  });
+});
+
+describe('portrait', () => {
+  const sheet = newCharacter('pc', 'Reg');
+  const portrait = 'data:image/webp;base64,AAAA';
+
+  it('is optional and kept when given', () => {
+    expect(parseCharacter(sheet).character).not.toHaveProperty('portrait');
+    expect(parseCharacter({ ...sheet, portrait }).character?.portrait).toBe(portrait);
+  });
+
+  it('refuses anything but a reasonably small raster image', () => {
+    for (const bad of ['https://example.org/a.png', 'data:image/svg+xml;base64,AAAA', `data:image/png;base64,${'A'.repeat(500_000)}`]) {
+      expect(parseCharacter({ ...sheet, portrait: bad }).anomalies.map((a) => a.code)).toEqual(['character.invalid']);
+    }
+  });
+});
+
+describe('status shown to the game master', () => {
+  const warning = (code: string) => ({ code, severity: 'warning' as const });
+
+  it('says a sheet with something left to fill is incomplete, not compliant', () => {
+    for (const code of ['attributes.unspent', 'skills.unspent', 'edges.unused', 'hindrances.unused', 'heritage.missing', 'power.count-unused']) {
+      expect(displayStatus({ status: 'compliant', anomalies: [warning(code)] })).toBe('incomplete');
+    }
+    expect(displayStatus({ status: 'waived', anomalies: [] }, true)).toBe('incomplete');
+  });
+
+  it('leaves the other statuses alone', () => {
+    expect(displayStatus({ status: 'compliant', anomalies: [warning('element.duplicate')] })).toBe('compliant');
+    expect(displayStatus({ status: 'non-compliant', anomalies: [warning('skills.unspent')] })).toBe('non-compliant');
   });
 });

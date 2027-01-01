@@ -45,3 +45,15 @@ describe('waivers', () => {
     expect(anomalyId(banned('edge:a'))).not.toBe(anomalyId(banned('edge:b')));
   });
 });
+
+describe('export of an unfinished sheet', () => {
+  const unspent = { code: 'skills.unspent', severity: 'warning' as const, params: { points: 2 } };
+
+  it('is refused for a player character, even without any broken rule', () => {
+    expect(assess('pc', [unspent])).toMatchObject({ status: 'compliant', exportable: false });
+  });
+
+  it('never blocks a non-player character', () => {
+    expect(assess('npc', [unspent]).exportable).toBe(true);
+  });
+});

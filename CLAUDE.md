@@ -51,3 +51,7 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 - Handicaps : la dépense des points est confirmée (PJ) et relève le maximum affiché au lieu de le dépasser.
 - Statistiques de la fiche (Allure, Parade, Résistance, Taille) : `derivedStats`, à partir des effets importés.
 - Choix des Atouts : un PJ ne voit par défaut que les accessibles (désactivable), un PNJ voit tout avec avertissements. Les prérequis en texte libre restent proposés, marqués « À vérifier » ; « Arcane Background (…) » est vérifié.
+- Textes libres de la fiche : `appearance` (description physique) et `backstory` (histoire), `STORY_MAX_LENGTH` caractères au plus ; dernière étape de l'assistant.
+- Nom et occupation (`occupation`, 80 caractères) se saisissent dans la barre fixe de la fiche.
+- Portrait facultatif (`portrait`, image en `data:` dans la fiche, réduite à 600 px) ; à conserver lors de la duplication.
+- Statut affiché (`displayStatus`) : « Incomplet » tant qu'il reste des points ou le nom à saisir ; une fiche de PJ incomplète s’enregistre mais n’est pas exportable.

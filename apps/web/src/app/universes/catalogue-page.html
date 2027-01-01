@@ -148,6 +148,12 @@
               }
             </mat-panel-title>
             <mat-panel-description>
+              @if (element.kind === 'edge') {
+                <span class="category">
+                  <mat-icon aria-hidden="true">{{ categoryIcon(element.data['category']) }}</mat-icon>
+                  <span>{{ element.data['category'] || t('catalogue.noCategory') }}</span>
+                </span>
+              }
               <span class="summary" [title]="summaryText(element, t)">{{ summaryText(element, t) }}</span>
               <mat-slide-toggle [checked]="!element.banned" (change)="toggle(element)" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
                 {{ t(element.banned ? 'catalogue.banned' : 'catalogue.allowed') }}

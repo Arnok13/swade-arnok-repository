@@ -1,3 +1,6 @@
+import { ImageReader } from '../universes/image-reader';
+import { MatStepper } from '@angular/material/stepper';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -19,8 +22,8 @@ const elements = [
   element('hindrance', 'Greedy', { severity: 'either' }),
   element('skill', 'Stealth', { attribute: 'agility' }),
   element('skill', 'Fighting', { attribute: 'agility' }),
-  element('edge', 'Brave', { requirements: [] }),
-  element('edge', 'Swordsman', { requirements: [{ type: 'skill', selector: 'fighting', value: 8 }] }),
+  element('edge', 'Brave', { category: 'Social', requirements: [] }),
+  element('edge', 'Swordsman', { category: 'Combat', requirements: [{ type: 'skill', selector: 'fighting', value: 8 }] }),
   element('edge', 'Pact', { isArcaneBackground: true, requirements: [] }, { description: '<li>Starting Powers: Spark and one other power.</li>' }),
   element('power', 'Spark', { rank: 'Novice', pp: 1 }),
   element('power', 'Gust', { rank: 'Novice', pp: 2 }),
@@ -94,9 +97,10 @@ describe('CharacterEditor', () => {
 
     const row = '[data-step="hindrances"] [data-ref="hindrance:greedy"]';
     for (const severity of ['minor', 'major']) {
-      expect(find(`${row} [data-badge="${severity}"]`)).not.toBeNull();
       expect(find(`${row} [data-action="${severity}"]`)!.classList).toContain(`severity-${severity}`);
     }
+    // La gravité n'est écrite qu'une fois, sur les boutons.
+    expect(find(`${row} .summary`)!.textContent!.trim()).toBe('');
   });
 
   it('never relies on colour alone (RGAA)', async () => {
@@ -136,14 +140,248 @@ describe('CharacterEditor', () => {
     expect(find('.sheet-header [data-stat]')).toBeNull();
     expect(find('[data-field="sheet"] [data-stat="parry"]')).not.toBeNull();
     await click(`${row('hindrances', 'hindrance:greedy')} [data-action="major"]`);
-    expect(find('.sheet-header [data-budget="hindrances"]')!.textContent).toContain('2 à dépenser');
+    expect(find('.sheet-header [data-budget="spent"]')!.textContent).toContain('2 à dépenser');
   });
 
   it('lists the header counters in the order of the steps', async () => {
     const { page } = await render();
 
     const order = [...page.querySelectorAll('.sheet-header [data-budget]')].map((box) => box.getAttribute('data-budget'));
-    expect(order).toEqual(['hindrances', 'attributes', 'skills', 'edges']);
+    expect(order).toEqual(['hindrances', 'spent', 'attributes', 'skills', 'edges']);
+  });
+
+  it.each(['pc', 'npc'])('shows in the header whether the ancestry is chosen (%s)', async (kind) => {
+    const { find, click, row } = await render({ kind });
+    const box = () => find('.sheet-header [data-choice="ancestry"]')!.textContent;
+
+    expect(box()).toContain('À choisir');
+    await click(`${row('identity', 'ancestry:folk')} button`);
+    expect(box()).toContain('Folk');
+    expect(box()).not.toContain('À choisir');
+  });
+
+  it('saves the physical description and the backstory', async () => {
+    const { fixture, page, name, save, find } = await render();
+
+    await name('Reg');
+    for (const [field, value] of [['appearance', 'Balafré'], ['backstory', 'Né à Orth']]) {
+      const area = page.querySelector<HTMLTextAreaElement>(`[data-step="story"] [data-field="${field}"] textarea`)!;
+      area.value = value!;
+      area.dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+
+    expect(find('[data-field="sheet"]')!.textContent).toContain('Né à Orth');
+    expect((await save()).body).toMatchObject({ appearance: 'Balafré', backstory: 'Né à Orth' });
+  });
+
+  it('keeps the hindrance points taken apart from those spent', async () => {
+    const { find, click, row } = await render();
+    const value = (selector: string) => find(`${selector} dd`)!.textContent!.trim();
+
+    await click(`${row('hindrances', 'hindrance:greedy')} [data-action="major"]`);
+
+    expect(value('.sheet-header [data-budget="hindrances"]')).toBe('2');
+    expect(value('.sheet-header [data-budget="spent"]')).toBe('0');
+    expect(find('[data-group="taken"]')!.textContent).toContain('Points pris : 2 (maximum 4)');
+    expect(find('[data-group="spent"] [data-use="remaining"]')!.textContent).toContain('2');
+  });
+
+  it('brings the top of the step into view when moving to another one', async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    const { fixture, page } = await render();
+    const stepper = fixture.debugElement.query(By.directive(MatStepper)).componentInstance as MatStepper;
+
+    stepper.next();
+    await fixture.whenStable();
+    stepper.animationDone.emit();
+
+    expect(scrolled).toEqual([page.querySelectorAll('.mat-step-header')[1]]);
+  });
+
+  it('moves between steps from a single bar that stays at hand', async () => {
+    const { page, find, click } = await render();
+    const bar = '[data-field="step-nav"]';
+    const button = (action: string) => find(`${bar} [data-action="${action}"]`) as HTMLButtonElement;
+
+    expect(page.querySelectorAll('[data-action="next"]')).toHaveLength(1);
+    expect(button('previous').disabled).toBe(true);
+    await click(`${bar} [data-action="next"]`);
+
+    expect(find(bar)!.textContent).toContain('2 / 8');
+    expect(find(bar)!.textContent).toContain('Handicaps');
+    expect(button('previous').disabled).toBe(false);
+  });
+
+  it('shows the category apart from the requirements, and filters on it', async () => {
+    const { fixture, find, row } = await render({ kind: 'npc' });
+    const text = (ref: string, part: string) => find(`${row('edges', ref)} .${part}`)!.textContent!.replace(/\s+/g, ' ').trim();
+
+    expect(text('edge:swordsman', 'category span')).toBe('Combat');
+    const icon = (ref: string) => text(ref, 'category mat-icon');
+    expect(icon('edge:swordsman')).toBe('sports_martial_arts');
+    expect(icon('edge:brave')).toBe('forum');
+    expect(text('edge:swordsman', 'summary')).not.toContain('Combat');
+
+    find('[data-field="edge-category"] .mat-mdc-select-trigger')!.click();
+    await fixture.whenStable();
+    [...document.querySelectorAll<HTMLElement>('mat-option')].find((option) => option.textContent!.includes('Social'))!.click();
+    await fixture.whenStable();
+
+    expect(find(row('edges', 'edge:brave'))).not.toBeNull();
+    expect(find(row('edges', 'edge:swordsman'))).toBeNull();
+  });
+
+  it('flags the counters that still have something to fill', async () => {
+    const { find, click } = await render();
+    const box = (name: string) => find(`.sheet-header [data-budget="${name}"]`)!;
+
+    for (const [name, text] of [['hindrances', '4 à prendre'], ['attributes', '5 à répartir'], ['skills', '12 à répartir']]) {
+      expect(box(name!).classList).toContain('missing');
+      expect(box(name!).textContent).toContain(text);
+    }
+    // Rien à dépenser tant qu’aucun point n’est pris.
+    expect(box('spent').classList).not.toContain('missing');
+
+    for (const attribute of ['agility', 'agility', 'agility', 'agility', 'smarts']) {
+      await click(`[data-attribute="${attribute}"] [data-action="inc"]`);
+    }
+
+    expect(box('attributes').classList).not.toContain('missing');
+    expect(box('attributes').textContent).toContain('check_circle');
+  });
+
+  it('waives all the extra abilities of a player character with one button', async () => {
+    const { find, click, row, name, save } = await render();
+    const all = '[data-step="abilities"] [data-action="waive-abilities"]';
+
+    await name('Reg');
+    await click(all);
+    await click(`${row('abilities', 'hide1')} [data-action="add"]`);
+
+    expect(find(all)!.getAttribute('aria-pressed')).toBe('true');
+    expect(find('[data-anomaly="ability.not-allowed"]')!.classList).toContain('waived');
+    expect(find('[data-anomaly="ability.not-allowed"] [data-action="waive"]')).toBeNull();
+    expect((await save()).body.waivers).toEqual(['ability.not-allowed']);
+  });
+
+  it('names the hindrance counters after the hindrances', async () => {
+    const { find } = await render();
+    const label = (name: string) => find(`.sheet-header [data-budget="${name}"] dt`)!.textContent!.trim();
+
+    expect(label('hindrances')).toBe('Points de Handicaps pris');
+    expect(label('spent')).toBe('Points de Handicaps dépensés');
+  });
+
+  it.each([
+    ['pc', false, '8 / 8'],
+    ['pc', true, '5 / 8'],
+    ['npc', false, '5 / 8'],
+  ])('skips the steps with nothing to choose (%s, hindrance points: %s)', async (kind, points, expected) => {
+    const { page, find, click, row, fixture } = await render({ kind });
+    const bar = '[data-field="step-nav"]';
+    if (points) await click(`${row('hindrances', 'hindrance:greedy')} [data-action="major"]`);
+    page.querySelectorAll<HTMLElement>('.mat-step-header')[3]!.click();
+    await fixture.whenStable();
+
+    await click(`${bar} [data-action="next"]`);
+    expect(find(bar)!.textContent).toContain(expected);
+    await click(`${bar} [data-action="previous"]`);
+    expect(find(bar)!.textContent).toContain('4 / 8');
+  });
+
+  it('takes the name in the header, next to the save button', async () => {
+    const { page, find, name } = await render();
+    const field = '.sheet-header [data-field="name"]';
+
+    expect(page.querySelectorAll('[data-field="name"]')).toHaveLength(1);
+    expect(find(`${field} input`)!.hasAttribute('required')).toBe(true);
+    expect(find(field)!.textContent).toContain('Obligatoire pour enregistrer');
+
+    await name('Reg');
+    expect(find(field)!.textContent).not.toContain('Obligatoire pour enregistrer');
+  });
+
+  it('saves the occupation, typed next to the name', async () => {
+    const { fixture, page, name, save, find } = await render();
+
+    await name('Reg');
+    const input = page.querySelector<HTMLInputElement>('.sheet-header [data-field="occupation"] input')!;
+    input.value = 'Cartographe';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(find('[data-field="sheet"]')!.textContent).toContain('Cartographe');
+    expect((await save()).body).toMatchObject({ occupation: 'Cartographe' });
+  });
+
+  it('marks the complete steps, and those with nothing to choose, in the step list', async () => {
+    const { page, click, row, name } = await render();
+    const state = (index: number) => page.querySelectorAll('.mat-step-header')[index]!.querySelector('[data-state]')?.getAttribute('aria-label');
+
+    expect(state(0)).toBeUndefined();
+    expect(state(2)).toBeUndefined();
+    expect(state(4)).toBe('Rien à choisir');
+
+    await name('Reg');
+    await click(`${row('identity', 'ancestry:folk')} button`);
+    for (const attribute of ['agility', 'agility', 'agility', 'agility', 'smarts']) {
+      await click(`[data-attribute="${attribute}"] [data-action="inc"]`);
+    }
+
+    expect(state(0)).toBe('Étape complète');
+    expect(state(2)).toBe('Étape complète');
+    expect(state(3)).toBeUndefined();
+  });
+
+  it('takes an optional portrait, shows it and can remove it', async () => {
+    const portrait = 'data:image/webp;base64,AAAA';
+    vi.spyOn(TestBed.inject(ImageReader), 'portrait').mockResolvedValue(portrait);
+    const { fixture, page, name, save, find, click } = await render();
+    const choose = async () => {
+      const input = page.querySelector<HTMLInputElement>('input[data-image="portrait"]')!;
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File(['x'], 'reg.png')] });
+      input.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+
+    await name('Reg');
+    await choose();
+    expect(find('.sheet-header img')!.getAttribute('src')).toBe(portrait);
+    expect(find('[data-field="sheet"] img')!.getAttribute('alt')).toBe('Portrait de Reg');
+
+    await click('[data-action="remove-portrait"]');
+    expect(find('.sheet-header img[data-portrait]')).toBeNull();
+
+    await choose();
+    expect((await save()).body).toMatchObject({ portrait });
+  });
+
+  it('does not call an unfinished sheet compliant', async () => {
+    const { find, click, row } = await render();
+
+    await click(`${row('identity', 'ancestry:folk')} button`);
+
+    expect(find('.sheet-header [data-status="compliant"]')).toBeNull();
+    expect(find('.sheet-header [data-status="incomplete"]')!.textContent).toContain('Incomplet');
+  });
+
+  it('sums the character up: portrait, name, occupation, description and background', async () => {
+    const existing = { ...newCharacter('pc', 'Reg'), ancestry: 'ancestry:folk', occupation: 'Cartographe', portrait: 'data:image/webp;base64,AAAA' };
+    const { find } = await render({ existing });
+    const sheet = find('[data-field="sheet"]')!;
+
+    expect(sheet.querySelector('.who')!.firstElementChild!.tagName).toBe('IMG');
+    expect(sheet.querySelector('.who h3')!.textContent!.trim()).toBe('Reg');
+    expect(sheet.querySelector('.who')!.textContent).toContain('Cartographe');
+    expect(sheet.querySelector('.who')!.textContent).toContain('Folk');
+    for (const field of ['appearance', 'backstory']) {
+      expect(sheet.querySelector(`[data-story="${field}"]`)!.textContent).toContain('Non renseigné');
+    }
+    expect(find('[data-field="not-exportable"]')!.textContent).toContain('incomplet');
   });
 
   it('computes the rank from the number of advances', async () => {
@@ -160,19 +398,29 @@ describe('CharacterEditor', () => {
   });
 
   it('gives abilities freely to a non-player character', async () => {
-    const { click, find, row } = await render({ kind: 'npc' });
+    const { click, find, row, name } = await render({ kind: 'npc' });
 
+    await name('Reg');
     await click(`${row('abilities', 'hide1')} [data-action="add"]`);
 
     expect(find('[data-stat="toughness"]')?.textContent).toContain('6 (2)');
     expect(find('[data-status="compliant"]')).not.toBeNull();
   });
 
-  it('asks a player character for a waiver', async () => {
+  it('hides the abilities from a player character until the waiver is on', async () => {
     const { click, find, row } = await render();
 
-    await click(`${row('abilities', 'hide1')} [data-action="add"]`);
+    expect(find(row('abilities', 'hide1'))).toBeNull();
+    await click('[data-step="abilities"] [data-action="waive-abilities"]');
 
+    expect(find(row('abilities', 'hide1'))).not.toBeNull();
+  });
+
+  it('keeps showing an ability taken without the waiver, and asks for it', async () => {
+    const existing = { ...newCharacter('pc', 'Reg'), abilities: ['hide1'] };
+    const { find, row } = await render({ existing });
+
+    expect(find(row('abilities', 'hide1'))).not.toBeNull();
     expect(find('[data-anomaly="ability.not-allowed"]')?.textContent).toContain('Thick Hide');
   });
 
@@ -260,7 +508,9 @@ describe('CharacterEditor', () => {
 
     await click(`${anomaly} [data-action="waive"]`);
 
-    expect(find('[data-status="waived"]')).not.toBeNull();
+    expect(find(anomaly)!.classList).toContain('waived');
+    // La dérogation est acceptée, mais la fiche reste à finir.
+    expect(find('[data-status="incomplete"]')).not.toBeNull();
     const request = await save();
     expect(request.method).toBe('PUT');
     expect(request.url).toBe('/api/universes/7/characters/c1');
@@ -268,7 +518,8 @@ describe('CharacterEditor', () => {
   });
 
   it('counts no points for a non-player character', async () => {
-    const { find } = await render({ kind: 'npc' });
+    const { find, name } = await render({ kind: 'npc' });
+    await name('Reg');
 
     expect(find('[data-budget="attributes"]')).toBeNull();
     expect(find('[data-status="compliant"]')).not.toBeNull();

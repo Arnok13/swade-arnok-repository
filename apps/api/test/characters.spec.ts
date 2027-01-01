@@ -52,7 +52,7 @@ describe('characters', () => {
 
     expect(await list()).toEqual([
       expect.objectContaining({ name: 'Guard', kind: 'npc', status: 'compliant' }),
-      { id, name: 'Riko', kind: 'pc', rank: 0, ancestry: 'Folk', status: 'compliant' },
+      { id, name: 'Riko', kind: 'pc', rank: 0, ancestry: 'Folk', status: 'incomplete' },
     ]);
   });
 

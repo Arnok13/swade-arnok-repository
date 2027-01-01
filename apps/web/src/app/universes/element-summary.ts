@@ -3,16 +3,15 @@ import { type CatalogueElement, elementRef, RANKS, type Requirement } from '@swa
 /** Partie d'un résumé : clé de traduction, texte déjà lisible, ou les deux. */
 type Part = { key?: string; text?: string };
 
-/** Résumé d'un élément sur une ligne : gravité, attribut, rang ou prérequis. */
+/** Résumé d'un élément sur une ligne : gravité, attribut, rang ou prérequis. La catégorie est affichée à part. */
 export function summaryText(
   element: CatalogueElement,
   names: ReadonlyMap<string, string>,
   t: (key: string) => string,
 ): string {
-  const summary = parts(element, names)
+  return parts(element, names)
     .map(({ key, text }) => [key && t(key), text].filter(Boolean).join(' '))
     .join(', ');
-  return element.kind === 'edge' ? [element.data['category'], summary].filter(Boolean).join(' · ') : summary;
 }
 
 function parts({ kind, data }: CatalogueElement, names: ReadonlyMap<string, string>): Part[] {
@@ -31,3 +30,21 @@ function requirement({ type, selector = '', value = 0, label }: Requirement, nam
   if (type === 'edge') return { text: name('edge') };
   return { text: label ?? '' };
 }
+
+/** Icônes des catégories d'Atouts ; le nom reste toujours écrit à côté. */
+const CATEGORY_ICONS: Record<string, string> = {
+  Background: 'person',
+  Combat: 'sports_martial_arts',
+  Leadership: 'flag',
+  Power: 'bolt',
+  Professional: 'work',
+  Social: 'forum',
+  Weird: 'visibility',
+  Legendary: 'military_tech',
+  'Arcane Background': 'auto_awesome',
+  Cyberware: 'memory',
+  '': 'help_outline',
+};
+
+/** Les autres catégories (domaines des compagnons : Wizard, Druid, Warper…) partagent une icône. */
+export const categoryIcon = (category: unknown): string => CATEGORY_ICONS[String(category ?? '')] ?? 'auto_fix_high';

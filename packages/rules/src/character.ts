@@ -1,5 +1,6 @@
+import { isPortrait } from './universe.js';
 import { ATTRIBUTES, DICE, isElementRef, RANKS, SEVERITIES } from './catalogue.js';
-import type { Anomaly, Assessment, CharacterKind } from './conformity.js';
+import type { Anomaly, CharacterKind, Status } from './conformity.js';
 
 export type Attribute = (typeof ATTRIBUTES)[number];
 
@@ -27,7 +28,16 @@ export interface Character {
   extraFunds: number;
   /** Écarts acceptés par le MJ (`anomalyId`). */
   waivers: string[];
+  /** Image facultative, en `data:`. */
+  portrait?: string;
+  /** Métier ou rôle, en texte libre. */
+  occupation: string;
+  /** Textes libres : description physique et histoire du personnage. */
+  appearance: string;
+  backstory: string;
 }
+
+export const STORY_MAX_LENGTH = 5000;
 
 export function newCharacter(kind: CharacterKind, name: string): Character {
   return {
@@ -43,6 +53,9 @@ export function newCharacter(kind: CharacterKind, name: string): Character {
     abilities: [],
     extraFunds: 0,
     waivers: [],
+    occupation: '',
+    appearance: '',
+    backstory: '',
   };
 }
 
@@ -111,6 +124,16 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
     require(typeof waiver === 'string' && waiver.length <= 500);
     return waiver as string;
   });
+  const text = (value: unknown = '') => {
+    require(typeof value === 'string' && value.length <= STORY_MAX_LENGTH);
+    return value as string;
+  };
+  const occupation = typeof raw['occupation'] === 'string' ? raw['occupation'].trim() : '';
+  require(occupation.length <= 80);
+  const portrait = raw['portrait'] || undefined;
+  require(portrait === undefined || isPortrait(portrait));
+  const appearance = text(raw['appearance']);
+  const backstory = text(raw['backstory']);
 
   if (codes.size) return { anomalies: [...codes].map((code) => ({ code, severity: 'error' })) };
   return {
@@ -129,6 +152,10 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
       abilities,
       extraFunds,
       waivers,
+      ...(portrait !== undefined && { portrait: portrait as string }),
+      occupation,
+      appearance,
+      backstory,
     },
     anomalies: [],
   };
@@ -145,5 +172,5 @@ export interface CharacterSummary {
   rank: number;
   /** Nom de l'ascendance, si elle est connue du catalogue. */
   ancestry?: string;
-  status: Assessment['status'];
+  status: Status;
 }

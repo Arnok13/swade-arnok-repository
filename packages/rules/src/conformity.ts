@@ -16,6 +16,12 @@ export interface Assessment {
   anomalies: Anomaly[];
 }
 
+/** Écarts qu’une dérogation unique, notée par le seul code, peut couvrir en bloc. */
+export const BLANKET: readonly string[] = ['ability.not-allowed'];
+
+/** Ce qu'il reste à remplir : permis par les règles, mais la fiche n'est pas terminée. */
+const UNFINISHED = ['attributes.unspent', 'skills.unspent', 'edges.unused', 'hindrances.unused', 'heritage.missing', 'power.count-unused'];
+
 /** Désigne un écart précis, chiffres compris : s'il change, la dérogation ne vaut plus. */
 export function anomalyId({ code, params = {} }: Anomaly): string {
   const details = Object.entries(params)
@@ -35,11 +41,25 @@ export function assess(
 ): Assessment {
   const effective = anomalies.map((anomaly): Anomaly => {
     if (kind === 'npc') return { ...anomaly, severity: 'warning' };
-    const waived = anomaly.severity === 'error' && waivers.includes(anomalyId(anomaly));
+    const covered = waivers.includes(anomalyId(anomaly)) || (BLANKET.includes(anomaly.code) && waivers.includes(anomaly.code));
+    const waived = anomaly.severity === 'error' && covered;
     return waived ? { ...anomaly, waived } : anomaly;
   });
   const errors = effective.filter((anomaly) => anomaly.severity === 'error');
   const status = !errors.length ? 'compliant' : errors.every((error) => error.waived) ? 'waived' : 'non-compliant';
 
-  return { status, exportable: status !== 'non-compliant', anomalies: effective };
+  // Une fiche de PJ inachevée s'enregistre, mais ne s'exporte pas.
+  const unfinished = kind === 'pc' && effective.some(({ code }) => UNFINISHED.includes(code));
+  return { status, exportable: status !== 'non-compliant' && !unfinished, anomalies: effective };
+}
+
+export type Status = Assessment['status'] | 'incomplete';
+
+/** Statut affiché. */
+export function displayStatus(
+  { status, anomalies }: Pick<Assessment, 'status' | 'anomalies'>,
+  unnamed = false,
+): Status {
+  if (status === 'non-compliant') return status;
+  return unnamed || anomalies.some(({ code }) => UNFINISHED.includes(code)) ? 'incomplete' : status;
 }

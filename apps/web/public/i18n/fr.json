@@ -257,11 +257,11 @@
   "status": {
     "compliant": "Conforme",
     "waived": "Conforme par dérogation",
-    "non-compliant": "Non conforme"
+    "non-compliant": "Non conforme",
+    "incomplete": "Incomplet"
   },
   "editor": {
     "back": "Retour aux personnages",
-    "unnamed": "Nouveau personnage",
     "name": "Nom",
     "rank": "Rang",
     "ancestry": "Ascendance",
@@ -271,7 +271,6 @@
     "grantedByAncestry": "Accordé par l’ascendance :",
     "extraFunds": "Points de Handicaps convertis en argent",
     "freeEdges": "Atouts gratuits",
-    "hindrancePoints": "Points de Handicaps",
     "decrease": "Diminuer",
     "increase": "Augmenter",
     "take": "Prendre",
@@ -294,28 +293,50 @@
       "skills": "Compétences",
       "edges": "Atouts",
       "powers": "Pouvoirs",
-      "abilities": "Capacités"
+      "abilities": "Capacités",
+      "story": "Description et histoire"
     },
     "next": "Étape suivante",
     "previous": "Étape précédente",
     "abilities": "Capacités de l’ascendance :",
     "startingDice": "Dés de départ :",
     "spending": {
-      "title": "Points de Handicaps gagnés : {{ gained }} (4 au maximum)",
-      "hint": "Mineur 1 point, Majeur 2 points. Prenez un attribut, un Atout ou des compétences au-delà du budget : les points sont décomptés ici.",
+      "title": "Points dépensés : {{ spent }}",
+      "hint": "Prenez un attribut, un Atout ou des compétences au-delà du budget : les points sont décomptés ici.",
       "attributes": "Attributs (2 par dé)",
       "edges": "Atouts (2 chacun)",
       "skills": "Compétences (1 par point)",
       "funds": "Fonds (1 chacun)",
-      "remaining": "Restants"
+      "remaining": "Restants",
+      "taken": "Points pris : {{ gained }} (maximum {{ max }})",
+      "takenHint": "Gagnés avec les Handicaps : Mineur 1 point, Majeur 2 points."
     },
     "advances": "Progressions",
     "fromAncestry": "De l’ascendance",
     "extraAbilities": "Capacités supplémentaires",
-    "abilityWaiver": "Pour un PJ, chaque capacité ajoutée demande une dérogation.",
+    "abilityWaiver": "Pour un PJ, les capacités ajoutées demandent une dérogation.",
     "sheet": "Feuille de personnage",
     "toCheck": "À vérifier",
-    "unmet": "Prérequis non rempli"
+    "unmet": "Prérequis non rempli",
+    "toChoose": "À choisir",
+    "appearance": "Description physique",
+    "backstory": "Histoire du personnage",
+    "pointsTaken": "Points de Handicaps pris",
+    "pointsSpent": "Points de Handicaps dépensés",
+    "pointsMax": "maximum {{ max }}",
+    "stepNav": "Navigation entre les étapes",
+    "waiveAbilities": "Dérogation pour toutes les capacités",
+    "nameRequired": "Obligatoire pour enregistrer",
+    "occupation": "Occupation",
+    "stepDone": "Étape complète",
+    "stepNone": "Rien à choisir",
+    "choosePortrait": "Choisir un portrait",
+    "changePortrait": "Changer le portrait",
+    "removePortrait": "Retirer le portrait",
+    "portraitOf": "Portrait de {{ name }}",
+    "portraitInvalid": "Image inutilisable. Choisissez un fichier PNG, JPEG ou WebP.",
+    "blank": "Non renseigné",
+    "incompleteNotExportable": "Personnage incomplet : vous pouvez l’enregistrer, mais pas l’exporter."
   },
   "anomalies": {
     "ancestry": {
@@ -398,6 +419,11 @@
     "confirm": "Dépenser {{ points }} point(s) de Handicaps pour {{ what }} ?",
     "short": "Points de Handicaps insuffisants pour {{ what }} ({{ points }} nécessaire(s), {{ remaining }} restant(s)). La fiche sera non conforme. Continuer ?",
     "included": "dont {{ count }} par Handicaps",
-    "left": "{{count}} à dépenser"
+    "left": "{{count}} à dépenser",
+    "over": "{{count}} de trop"
+  },
+  "todo": {
+    "take": "{{count}} à prendre",
+    "assign": "{{count}} à répartir"
   }
 }

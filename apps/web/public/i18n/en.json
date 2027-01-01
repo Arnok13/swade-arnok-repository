@@ -257,11 +257,11 @@
   "status": {
     "compliant": "Compliant",
     "waived": "Compliant by waiver",
-    "non-compliant": "Not compliant"
+    "non-compliant": "Not compliant",
+    "incomplete": "Incomplete"
   },
   "editor": {
     "back": "Back to characters",
-    "unnamed": "New character",
     "name": "Name",
     "rank": "Rank",
     "ancestry": "Ancestry",
@@ -271,7 +271,6 @@
     "grantedByAncestry": "Granted by the ancestry:",
     "extraFunds": "Hindrance points turned into funds",
     "freeEdges": "Free Edges",
-    "hindrancePoints": "Hindrance points",
     "decrease": "Decrease",
     "increase": "Increase",
     "take": "Take",
@@ -294,28 +293,50 @@
       "skills": "Skills",
       "edges": "Edges",
       "powers": "Powers",
-      "abilities": "Abilities"
+      "abilities": "Abilities",
+      "story": "Description and background"
     },
     "next": "Next step",
     "previous": "Previous step",
     "abilities": "Ancestry abilities:",
     "startingDice": "Starting dice:",
     "spending": {
-      "title": "Hindrance points gained: {{ gained }} (4 at most)",
-      "hint": "Minor 1 point, Major 2 points. Take an attribute, an Edge or skills beyond the budget: the points are counted here.",
+      "title": "Points spent: {{ spent }}",
+      "hint": "Take an attribute, an Edge or skills beyond the budget: the points are counted here.",
       "attributes": "Attributes (2 per die)",
       "edges": "Edges (2 each)",
       "skills": "Skills (1 per point)",
       "funds": "Funds (1 each)",
-      "remaining": "Left"
+      "remaining": "Left",
+      "taken": "Points taken: {{ gained }} (maximum {{ max }})",
+      "takenHint": "Earned from Hindrances: Minor 1 point, Major 2 points."
     },
     "advances": "Advances",
     "fromAncestry": "From the ancestry",
     "extraAbilities": "Additional abilities",
-    "abilityWaiver": "For a PC, each added ability needs a waiver.",
+    "abilityWaiver": "For a player character, added abilities require a waiver.",
     "sheet": "Character sheet",
     "toCheck": "To check",
-    "unmet": "Requirement not met"
+    "unmet": "Requirement not met",
+    "toChoose": "To choose",
+    "appearance": "Physical description",
+    "backstory": "Background",
+    "pointsTaken": "Hindrance points taken",
+    "pointsSpent": "Hindrance points spent",
+    "pointsMax": "maximum {{ max }}",
+    "stepNav": "Step navigation",
+    "waiveAbilities": "Waiver for all abilities",
+    "nameRequired": "Required to save",
+    "occupation": "Occupation",
+    "stepDone": "Step complete",
+    "stepNone": "Nothing to choose",
+    "choosePortrait": "Choose a portrait",
+    "changePortrait": "Change the portrait",
+    "removePortrait": "Remove the portrait",
+    "portraitOf": "Portrait of {{ name }}",
+    "portraitInvalid": "Unusable image. Choose a PNG, JPEG or WebP file.",
+    "blank": "Not filled in",
+    "incompleteNotExportable": "Incomplete character: you can save it, but not export it."
   },
   "anomalies": {
     "ancestry": {
@@ -398,6 +419,11 @@
     "confirm": "Spend {{ points }} Hindrance point(s) on {{ what }}?",
     "short": "Not enough Hindrance points for {{ what }} ({{ points }} needed, {{ remaining }} left). The sheet will not conform. Continue?",
     "included": "{{ count }} from Hindrances",
-    "left": "{{count}} to spend"
+    "left": "{{count}} to spend",
+    "over": "{{count}} too many"
+  },
+  "todo": {
+    "take": "{{count}} to take",
+    "assign": "{{count}} to assign"
   }
 }

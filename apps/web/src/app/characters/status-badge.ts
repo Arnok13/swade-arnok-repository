@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoDirective } from '@jsverse/transloco';
-import type { Assessment } from '@swade-repo/rules';
+import type { Status } from '@swade-repo/rules';
 
 @Component({
   selector: 'app-status-badge',
@@ -28,6 +28,12 @@ import type { Assessment } from '@swade-repo/rules';
       color: var(--mat-sys-on-tertiary-container);
     }
 
+    [data-status='incomplete'] {
+      background: var(--mat-sys-surface);
+      color: var(--mat-sys-on-surface);
+      outline: 2px dashed var(--mat-sys-on-surface-variant);
+    }
+
     [data-status='non-compliant'] {
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
@@ -41,6 +47,6 @@ import type { Assessment } from '@swade-repo/rules';
   `,
 })
 export class StatusBadge {
-  readonly status = input.required<Assessment['status']>();
-  protected readonly icons = { compliant: 'check_circle', waived: 'gavel', 'non-compliant': 'error' };
+  readonly status = input.required<Status>();
+  protected readonly icons = { compliant: 'check_circle', waived: 'gavel', incomplete: 'pending', 'non-compliant': 'error' };
 }

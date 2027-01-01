@@ -167,3 +167,21 @@ mat-slide-toggle {
 .error {
   color: var(--mat-sys-error);
 }
+
+.category {
+  flex: none;
+  width: 10rem;
+  margin-right: 0.75rem;
+  font-weight: 500;
+}
+
+.category {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  mat-icon {
+    flex: none;
+    color: var(--mat-sys-primary);
+  }
+}

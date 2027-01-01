@@ -1,11 +1,15 @@
 import { Injectable } from '@angular/core';
-import { isBackground, isLogo } from '@swade-repo/rules';
+import { isBackground, isLogo, isPortrait } from '@swade-repo/rules';
 
-/** Réduit les images choisies : elles sont enregistrées avec l'univers. */
+/** Réduit les images choisies : elles sont enregistrées en base. */
 @Injectable({ providedIn: 'root' })
 export class ImageReader {
   logo(file: File): Promise<string> {
     return reduced(file, 192, isLogo);
+  }
+
+  portrait(file: File): Promise<string> {
+    return reduced(file, 600, isPortrait);
   }
 
   background(file: File): Promise<string> {

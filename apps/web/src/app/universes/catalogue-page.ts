@@ -27,7 +27,7 @@ import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
 import { ConfirmDelete } from './confirm-delete';
 import { ElementDialog, type ElementDialogData } from './element-dialog';
-import { summaryText } from './element-summary';
+import { categoryIcon, summaryText } from './element-summary';
 import { compareFacet, type Facet, facetLabel, FACETS, facetValue } from './facets';
 import { UniverseApi } from './universe-api';
 
@@ -78,6 +78,7 @@ export class CataloguePage implements OnInit {
   protected readonly filters = signal<Partial<Record<Facet, string[]>>>({});
   protected readonly sort = signal<'name' | Facet>('name');
   protected readonly facets = computed(() => FACETS[this.kind()]);
+  protected readonly categoryIcon = categoryIcon;
   protected readonly categorySearch = signal('');
   protected readonly kindCounts = computed(() => countBy(this.catalogue()?.elements ?? [], (element) => element.kind));
   /** Valeurs réellement présentes pour la nature affichée. */

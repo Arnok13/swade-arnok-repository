@@ -151,3 +151,9 @@ export const MAX_BACKGROUND_LENGTH = 1_500_000;
 /** Image de fond, mêmes formats que le logo. */
 export const isBackground = (image: unknown): image is string =>
   typeof image === 'string' && image.length <= MAX_BACKGROUND_LENGTH && LOGO.test(image);
+
+export const MAX_PORTRAIT_LENGTH = 400_000;
+
+/** Portrait d'un personnage, mêmes formats que le logo. */
+export const isPortrait = (image: unknown): image is string =>
+  typeof image === 'string' && image.length <= MAX_PORTRAIT_LENGTH && LOGO.test(image);

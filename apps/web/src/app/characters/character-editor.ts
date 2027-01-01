@@ -1,6 +1,6 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, type OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, input, type OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -30,6 +30,8 @@ import {
   newCharacter,
   parseCharacter,
   RANKS,
+  displayStatus,
+  STORY_MAX_LENGTH,
   rankOfAdvances,
   rebase,
   type StoredElement,
@@ -39,16 +41,18 @@ import {
 import { forkJoin, of } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
-import { summaryText } from '../universes/element-summary';
+import { categoryIcon, summaryText } from '../universes/element-summary';
 import { UniverseApi } from '../universes/universe-api';
 import { UniverseLogo } from '../universes/universe-logo';
 import { anomalyText } from './anomaly-text';
 import { CharacterApi } from './character-api';
+import { PortraitPicker } from './portrait-picker';
 import { SpendConfirmer } from './spend-confirmer';
 import { StatusBadge } from './status-badge';
 
 type Severity = 'minor' | 'major';
 type Step = 'identity' | 'hindrances' | 'attributes' | 'skills' | 'edges' | 'powers' | 'abilities';
+
 
 /** Capacités que l'on peut attribuer : ascendance et capacités spéciales, dont les monstrueuses. */
 const GRANTABLE = /positive|negative|special abilit|ancestral/i;
@@ -56,6 +60,8 @@ const abilityId = (ability: StoredElement) => (ability.foundryId ?? ability.id)!
 
 const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const dieName = (die: number) => (die > 12 ? `d12+${die - 12}` : `d${die}`);
+
+const categoryOf = (element: CatalogueElement) => String(element.data['category'] ?? '');
 
 @Component({
   imports: [
@@ -68,6 +74,7 @@ const dieName = (die: number) => (die > 12 ? `d12+${die - 12}` : `d${die}`);
     MatSelectModule,
     MatSlideToggleModule,
     MatStepperModule,
+    PortraitPicker,
     NgTemplateOutlet,
     RouterLink,
     StatusBadge,
@@ -95,9 +102,15 @@ export class CharacterEditor implements OnInit {
   protected readonly spendings = ['attributes', 'edges', 'skills', 'funds'] as const;
   protected readonly sheetLines = ['skills', 'hindrances', 'edges', 'powers', 'abilities'] as const;
   protected readonly ranks = RANKS;
+  protected readonly displayStatus = displayStatus;
+  /** Dans l'ordre des `mat-step` du gabarit. */
+  protected readonly stepNames = ['identity', 'hindrances', 'attributes', 'skills', 'edges', 'powers', 'abilities', 'story'] as const;
+  protected readonly storyFields = ['appearance', 'backstory'] as const;
+  protected readonly storyMaxLength = STORY_MAX_LENGTH;
   protected readonly dieName = dieName;
   protected readonly abilityId = abilityId;
   protected readonly clean = cleanDescription;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly universe = signal<Universe | undefined>(undefined);
   private readonly context = signal<CreationContext | undefined>(undefined);
@@ -130,6 +143,7 @@ export class CharacterEditor implements OnInit {
       edges: line(points.edges.chosen, points.edges.free, uses.edges / 2),
     };
   });
+  protected readonly maxHindrancePoints = computed(() => this.context()?.budget.maxHindrancePoints ?? 0);
   protected readonly budgetNames = ['attributes', 'skills', 'edges'] as const;
   protected readonly isPlayer = computed(() => this.character()?.kind === 'pc');
   private readonly elements = computed(
@@ -176,11 +190,30 @@ export class CharacterEditor implements OnInit {
         ATTRIBUTES.indexOf(first.data['attribute'] as Attribute) - ATTRIBUTES.indexOf(second.data['attribute'] as Attribute),
     ),
   );
+  protected readonly categoryIcon = categoryIcon;
+  protected readonly edgeCategories = signal<string[]>([]);
+  protected categoryNames(t: (key: string) => string): string {
+    return this.edgeCategories()
+      .map((category) => category || t('catalogue.noCategory'))
+      .join(', ');
+  }
+  /** Catégories des Atouts de l'univers, avec leur nombre. */
+  protected readonly categoryOptions = computed(() => {
+    const counts = new Map<string, number>();
+    for (const element of this.context()?.catalogue ?? []) {
+      if (element.kind !== 'edge' || element.banned) continue;
+      counts.set(categoryOf(element), (counts.get(categoryOf(element)) ?? 0) + 1);
+    }
+    return [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => a.value.localeCompare(b.value));
+  });
   protected readonly edges = computed(() => {
     const chosen = this.character()?.edges ?? [];
     const granted = this.result()?.traits.edges ?? [];
     const found = this.pickable('edge', 'edges', chosen).filter(
-      (element) => chosen.includes(element.ref) || !this.eligibleOnly() || this.meets(element),
+      (element) =>
+        chosen.includes(element.ref) ||
+        ((!this.eligibleOnly() || this.meets(element)) &&
+          (!this.edgeCategories().length || this.edgeCategories().includes(categoryOf(element)))),
     );
     // Les Atouts choisis restent en tête ; ceux de l'ascendance ne se choisissent pas.
     return found
@@ -229,8 +262,10 @@ export class CharacterEditor implements OnInit {
       const known = byName.get(ability.name);
       if (!known || !chosen.includes(abilityId(known))) byName.set(ability.name, ability);
     }
+    // Sans dérogation, un PJ ne voit que ce qu'il a déjà, pour pouvoir le retirer.
+    const offered = !this.isPlayer() || this.abilitiesWaived();
     return [...byName.values()]
-      .filter((ability) => fold(ability.name).includes(search))
+      .filter((ability) => (offered || chosen.includes(abilityId(ability))) && fold(ability.name).includes(search))
       .sort(
         (first, second) =>
           Number(chosen.includes(abilityId(second))) - Number(chosen.includes(abilityId(first))) ||
@@ -318,6 +353,72 @@ export class CharacterEditor implements OnInit {
   protected change(changes: Partial<Character>): void {
     this.character.update((character) => character && { ...character, ...changes });
     this.dirty.set(true);
+  }
+
+  /** Étape voisine dans le sens donné, en sautant celles où un PJ n'a rien à faire. */
+  protected reachable(from: number, direction: 1 | -1): number {
+    let index = from + direction;
+    // La première et la dernière étape ne sont jamais vides : la boucle s'arrête avant de sortir.
+    while (index > 0 && index < this.stepNames.length - 1 && this.isEmptyStep(this.stepNames[index]!)) index += direction;
+    return index;
+  }
+
+  /** Rien à choisir ni à revoir ; l'étape reste accessible par son titre. */
+  private isEmptyStep(step: (typeof this.stepNames)[number]): boolean {
+    const character = this.character()!;
+    const result = this.result()!;
+    if (!this.isPlayer()) return false;
+    if (step === 'edges') {
+      // Un emplacement libre, ou deux points de Handicaps, permettent encore d'en prendre un.
+      const { gained, spent } = result.points.hindrances;
+      return !character.edges.length && result.points.edges.free <= 0 && gained - spent < 2;
+    }
+    if (step === 'powers') return !result.powers.all.length && !this.hasArcane();
+    return step === 'abilities' && !character.abilities.length && !this.abilitiesWaived();
+  }
+
+  /** « done » : complète ; « none » : rien à choisir ; sinon il reste à faire. */
+  protected stepState(step: (typeof this.stepNames)[number]): 'done' | 'none' | undefined {
+    const character = this.character()!;
+    const result = this.result()!;
+    const done = (complete: boolean) => (complete ? ('done' as const) : undefined);
+    if (step === 'identity') return done(!!character.name.trim() && !!character.ancestry);
+    if (step === 'story') return done(!!character.appearance.trim() && !!character.backstory.trim());
+    // Un PNJ n'a pas de points à dépenser : une étape est remplie dès qu'on y a choisi quelque chose.
+    if (!this.isPlayer()) {
+      if (step === 'attributes') return done(Object.values(character.attributes).some((die) => die > 4));
+      return done((step === 'powers' ? result.powers.all : character[step]).length > 0);
+    }
+    if (this.isEmptyStep(step)) return 'none';
+    const { hindrances, edges } = result.points;
+    if (step === 'hindrances') return done(hindrances.gained >= this.maxHindrancePoints());
+    if (step === 'attributes' || step === 'skills') {
+      const line = this.budgets()![step];
+      return done(line.spent === line.max);
+    }
+    if (step === 'edges') return done(edges.chosen === this.budgets()!.edges.max && hindrances.gained - hindrances.spent < 2);
+    if (step === 'powers') return done(!result.anomalies.some(({ code }) => code.startsWith('power.count')));
+    return done(character.abilities.length > 0);
+  }
+
+  protected stepChanged = false;
+
+  /** Cale le haut de l'étape ouverte sous la barre fixe, une fois la précédente repliée. */
+  protected showStep(index: number): void {
+    // L’animation se termine aussi au premier affichage : on ne défile qu’après un changement d’étape.
+    if (!this.stepChanged) return;
+    this.stepChanged = false;
+    const page = this.host.nativeElement;
+    const header = page.querySelectorAll<HTMLElement>('.mat-step-header')[index];
+    if (!header) return;
+    const bar = page.querySelector<HTMLElement>('.sheet-header')?.offsetHeight ?? 0;
+    header.style.scrollMarginTop = `${bar + 8}px`;
+    // Sans défilement animé : rien à désactiver pour qui réduit les animations.
+    header.scrollIntoView?.({ block: 'start' });
+  }
+
+  protected setStory(field: 'appearance' | 'backstory', value: string): void {
+    this.change({ [field]: value });
   }
 
   protected setSearch(step: Step, value: string): void {
@@ -474,6 +575,14 @@ export class CharacterEditor implements OnInit {
       if (!(await this.spending.confirm(this.transloco.translate(key, { points, what, remaining })))) return;
     }
     this.change(changes);
+  }
+
+  protected readonly abilitiesWaived = computed(() => !!this.character()?.waivers.includes('ability.not-allowed'));
+
+  /** Une seule dérogation pour toutes les capacités, y compris celles ajoutées ensuite. */
+  protected toggleAbilityWaiver(): void {
+    const others = this.character()!.waivers.filter((waiver) => waiver.split('|')[0] !== 'ability.not-allowed');
+    this.change({ waivers: this.abilitiesWaived() ? others : [...others, 'ability.not-allowed'] });
   }
 
   protected waive(anomaly: Anomaly): void {

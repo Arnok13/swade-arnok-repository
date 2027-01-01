@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { type Character, type CharacterSummary, parseCharacter, validateCharacter } from '@swade-repo/rules';
+import { type Character, type CharacterSummary, displayStatus, parseCharacter, validateCharacter } from '@swade-repo/rules';
 import mongoose, { type Model } from 'mongoose';
 import { CatalogueService } from '../catalogue/catalogue.service.js';
 import { CHARACTER_MODEL, type CharacterRecord } from './character.schema.js';
@@ -27,7 +27,7 @@ export class CharactersService {
           kind: sheet.kind,
           rank: sheet.rank,
           ...(ancestry && { ancestry }),
-          status: validateCharacter(sheet, context).status,
+          status: displayStatus(validateCharacter(sheet, context)),
         };
       })
       .sort((first, second) => first.name.localeCompare(second.name, 'fr'));

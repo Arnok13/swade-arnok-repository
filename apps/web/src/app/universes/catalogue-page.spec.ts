@@ -244,7 +244,10 @@ describe('CataloguePage filters and sorting', () => {
   it('shows the category of the edges, and combines category and rank', async () => {
     const { page, choose, category, names, fields } = await render();
     expect(fields()).toEqual(['search', 'sort', 'category', 'rank']);
-    expect(page.querySelector('[data-ref="edge:block"]')?.textContent).toContain('Combat · Aguerri');
+    const block = page.querySelector('[data-ref="edge:block"]')!;
+    expect(block.querySelector('.category span')?.textContent?.trim()).toBe('Combat');
+    expect(block.querySelector('.category mat-icon')?.textContent?.trim()).toBe('sports_martial_arts');
+    expect(block.querySelector('.summary')?.textContent?.trim()).toBe('Aguerri');
 
     await category('comb', 'Combat');
     expect(names()).toEqual(['Block', 'Dodge']);

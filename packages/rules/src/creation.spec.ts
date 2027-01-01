@@ -251,7 +251,8 @@ describe('conformity', () => {
     const [error] = check({ edges: edges('Forbidden') }).anomalies.filter((a) => a.severity === 'error');
     const result = check({ edges: edges('Forbidden'), waivers: [anomalyId(error!)] });
 
-    expect(result).toMatchObject({ status: 'waived', exportable: true });
+    // La dérogation vaut, mais la fiche, inachevée, reste non exportable.
+    expect(result).toMatchObject({ status: 'waived', exportable: false });
     expect(result.anomalies).toContainEqual({ ...error, waived: true });
   });
 
