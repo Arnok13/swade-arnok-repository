@@ -1,0 +1,9 @@
+{
+  "app": { "title": "Dépôt de personnages SWADE" },
+  "nav": { "universes": "Univers", "menu": "Menu" },
+  "language": { "label": "Langue", "fr": "Français", "en": "Anglais" },
+  "universes": {
+    "title": "Univers",
+    "empty": "Aucun univers pour le moment."
+  }
+}

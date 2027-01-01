@@ -1,0 +1,25 @@
+{
+  "name": "swade-arnok-repository",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "build": "npm run build -w @swade-repo/rules && npm run build -w @swade-repo/api && npm run build -w web",
+    "dev": "npm run build -w @swade-repo/rules && concurrently -k -n rules,api,web \"npm run dev -w @swade-repo/rules\" \"npm run dev -w @swade-repo/api\" \"npm start -w web\"",
+    "start": "npm run db:up && npm run dev",
+    "test": "npm run build -w @swade-repo/rules && npm test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "app": { "title": "SWADE character repository" },
+  "nav": { "universes": "Settings", "menu": "Menu" },
+  "language": { "label": "Language", "fr": "French", "en": "English" },
+  "universes": {
+    "title": "Settings",
+    "empty": "No setting yet."
+  }
+}
