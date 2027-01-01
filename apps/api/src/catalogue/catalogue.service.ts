@@ -2,7 +2,9 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectModel } from '@nestjs/mongoose';
 import {
   type Catalogue,
+  elementRef,
   isElementRef,
+  normalizeRef,
   parseElement,
   resolveCatalogue,
   SOURCES,
@@ -21,7 +23,7 @@ export class CatalogueService {
   ) {}
 
   async catalogue(universeId: string): Promise<Catalogue> {
-    const { companions, banned } = await this.universe(universeId);
+    const { companions, banned, versions } = await this.universe(universeId);
     const wanted = SOURCES.filter((source) => source === 'core' || (companions as string[]).includes(source));
     const imported = await this.sources.distinct('source');
     const documents = await this.elements
@@ -29,18 +31,26 @@ export class CatalogueService {
       .lean();
 
     return {
-      elements: resolveCatalogue(documents.map(toElement), { companions, banned }),
+      elements: resolveCatalogue(documents.map(toElement), { companions, banned, versions }),
       missingSources: wanted.filter((source) => !imported.includes(source)),
     };
   }
 
   async ban(universeId: string, ref: unknown, banned: unknown): Promise<void> {
-    if (!isElementRef(ref) || typeof banned !== 'boolean') reject([{ code: 'element.invalid', severity: 'error' }]);
-    await this.universe(universeId);
-    await this.universes.updateOne(
-      { _id: universeId },
-      banned ? { $addToSet: { banned: ref } } : { $pull: { banned: ref } },
-    );
+    if (!isElementRef(ref) || typeof banned !== 'boolean') reject([INVALID]);
+    const universe = await this.universe(universeId);
+    const refs = new Set(universe.banned.map(normalizeRef));
+    if (banned) refs.add(normalizeRef(ref));
+    else refs.delete(normalizeRef(ref));
+    await this.universes.updateOne({ _id: universeId }, { banned: [...refs] });
+  }
+
+  async chooseVersion(universeId: string, ref: unknown, source: unknown): Promise<void> {
+    const origin = [...SOURCES, 'universe' as const].find((candidate) => candidate === source);
+    if (!isElementRef(ref) || !origin) reject([INVALID]);
+    const universe = await this.universe(universeId);
+    const others = universe.versions.filter((version) => version.ref !== ref);
+    await this.universes.updateOne({ _id: universeId }, { versions: [...others, { ref, source: origin }] });
   }
 
   async create(universeId: string, body: unknown): Promise<StoredElement> {
@@ -66,7 +76,9 @@ export class CatalogueService {
   private async universe(id: string) {
     const universe = mongoose.isValidObjectId(id) ? await this.universes.findById(id).lean() : null;
     if (!universe) throw new NotFoundException();
-    return universe;
+    // Les univers anciens n'ont pas ces listes, et `lean()` n'applique pas de valeur par défaut.
+    const { companions = [], banned = [], versions = [] } = universe;
+    return { companions, banned, versions };
   }
 
   private async own(universeId: string, id: string) {
@@ -76,11 +88,14 @@ export class CatalogueService {
   }
 
   private async assertFree(universeId: string, kind: ElementRecord['kind'], key: string): Promise<void> {
-    if (await this.elements.exists({ universeId, kind, key })) {
+    const own = await this.elements.find({ universeId, kind }).lean();
+    if (own.some((element) => elementRef(kind, element.key) === elementRef(kind, key))) {
       throw new ConflictException({ anomalies: [{ code: 'element.name.taken', severity: 'error' }] });
     }
   }
 }
+
+const INVALID = { code: 'element.invalid', severity: 'error' };
 
 function parsed(body: unknown) {
   const { element, anomalies } = parseElement(body);

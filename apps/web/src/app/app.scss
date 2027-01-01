@@ -20,6 +20,7 @@
 
 .container {
   flex: 1;
+  min-height: 0;
 
   mat-sidenav {
     width: 15rem;
@@ -27,5 +28,6 @@
 }
 
 .content {
+  box-sizing: border-box;
   padding: 1.5rem;
 }

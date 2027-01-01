@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDescription, parseElement, resolveCatalogue, type StoredElement } from './index.js';
+import { cleanDescription, elementRef, parseElement, toElement, resolveCatalogue, type StoredElement } from './index.js';
 
 const element = (source: StoredElement['source'], name: string, kind: StoredElement['kind'] = 'edge'): StoredElement => ({
   source,
@@ -20,7 +20,7 @@ describe('resolveCatalogue', () => {
     element('core', 'Claws', 'ability'),
   ];
   const resolve = (companions: ('fantasy' | 'scifi')[], banned: string[] = []) =>
-    resolveCatalogue(all, { companions, banned }).map((e) => `${e.source}:${e.name}${e.banned ? ' (banned)' : ''}`);
+    resolveCatalogue(all, { companions, banned, versions: [] }).map((e) => `${e.source}:${e.name}${e.banned ? ' (banned)' : ''}`);
 
   it('gathers the core rules, the companions of the universe and its own elements', () => {
     expect(resolve([])).toEqual(['universe:Alert', 'core:Brave']);
@@ -38,7 +38,61 @@ describe('resolveCatalogue', () => {
   it('keeps the homonyms of a same source', () => {
     const twins = [element('core', 'Elf', 'ancestry'), element('core', 'Elf', 'ancestry')];
 
-    expect(resolveCatalogue(twins, { companions: [], banned: [] })).toHaveLength(2);
+    expect(resolveCatalogue(twins, { companions: [], banned: [], versions: [] })).toHaveLength(2);
+  });
+});
+
+describe('the unskilled attempt', () => {
+  it('is not a skill to choose, whether already imported or not', () => {
+    const skill = element('core', 'Unskilled Attempt', 'skill');
+
+    expect(resolveCatalogue([skill], { companions: [], banned: [], versions: [] })).toEqual([]);
+    expect(toElement('core', { _id: 'x', name: 'Unskilled Attempt', type: 'skill', system: {} })).toBeUndefined();
+  });
+});
+
+describe('versions of an element', () => {
+  const ancestry = (source: StoredElement['source'], name: string) => element(source, name, 'ancestry');
+  const all = [ancestry('core', 'Aquarian'), ancestry('fantasy', 'Aquarians'), ancestry('core', 'Elves')];
+  const resolve = (versions: { ref: string; source: StoredElement['source'] }[] = [], banned: string[] = []) =>
+    resolveCatalogue(all, { companions: ['fantasy'], banned, versions });
+
+  it('shows a single version, and says which others exist', () => {
+    const [aquarians, elves] = resolve();
+
+    expect(aquarians).toMatchObject({ name: 'Aquarians', source: 'fantasy', versions: ['core', 'fantasy'] });
+    expect(elves).toMatchObject({ source: 'core', versions: ['core'] });
+    expect(resolve()).toHaveLength(2);
+  });
+
+  it('uses the version chosen for the universe, ignoring a choice no longer available', () => {
+    const ref = elementRef('ancestry', 'aquarian');
+
+    expect(resolve([{ ref, source: 'core' }])[0]).toMatchObject({ name: 'Aquarian', source: 'core' });
+    expect(resolve([{ ref, source: 'scifi' }])[0]).toMatchObject({ source: 'fantasy' });
+  });
+
+  it('keeps a ban whatever the version, including one stored under the old writing', () => {
+    expect(resolve([], ['ancestry:aquarians'])[0]?.banned).toBe(true);
+  });
+});
+
+describe('elementRef', () => {
+  it.each([
+    ['ancestry', 'elves', 'elf'],
+    ['ancestry', 'dwarves', 'dwarf'],
+    ['ancestry', 'half-elves', 'half-elf'],
+    ['ancestry', 'humans', 'human'],
+    ['ancestry', 'fairies', 'fairy'],
+    ['power', 'light-darkness', 'lightdarkness'],
+    ['power', 'lock-unlock', 'lockunlock'],
+  ] as const)('matches %s %s with %s', (kind, one, other) => {
+    expect(elementRef(kind, one)).toBe(elementRef(kind, other));
+  });
+
+  it('keeps apart what only differs by a plural outside the ancestries', () => {
+    expect(elementRef('edge', 'connections')).not.toBe(elementRef('edge', 'connection'));
+    expect(elementRef('ancestry', 'boss')).toBe('ancestry:boss');
   });
 });
 

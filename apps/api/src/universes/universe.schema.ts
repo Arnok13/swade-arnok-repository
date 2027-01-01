@@ -1,8 +1,8 @@
-import type { UniverseInput } from '@swade-repo/rules';
+import type { UniverseInput, VersionChoice } from '@swade-repo/rules';
 import mongoose, { type HydratedDocument } from 'mongoose';
 
 export const UNIVERSE_MODEL = 'Universe';
-export type UniverseRecord = UniverseInput & { banned: string[] };
+export type UniverseRecord = UniverseInput & { banned: string[]; versions: VersionChoice[] };
 export type UniverseDocument = HydratedDocument<UniverseRecord>;
 
 /** Tri et unicité des noms sans tenir compte de la casse. */
@@ -26,6 +26,7 @@ export const universeSchema = new mongoose.Schema<UniverseRecord>(
     companions: [{ type: String }],
     rules: [rule],
     banned: [{ type: String }],
+    versions: [new mongoose.Schema({ ref: String, source: String }, { _id: false })],
   },
   { timestamps: true },
 );

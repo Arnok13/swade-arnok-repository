@@ -38,6 +38,9 @@ export interface ImportedSource extends FoundryModule {
   counts: Partial<Record<ElementKind, number>>;
 }
 
+/** Le jet non formé figure sur toute fiche : ce n'est pas une compétence que l'on choisit. */
+export const isAutomatic = (kind: string, key: string): boolean => kind === 'skill' && key === 'unskilled-attempt';
+
 type Raw = Record<string, unknown>;
 
 const DATA: Record<ElementKind, (system: Raw) => Raw> = {
@@ -64,10 +67,13 @@ export function toElement(source: Source, document: Raw): GameElement | undefine
   const name = String(document['name'] ?? '');
   const swid = String(system['swid'] ?? '');
 
+  const key = swid && swid !== 'none' ? swid : slug(name);
+  if (isAutomatic(kind, key)) return undefined;
+
   return {
     source,
     kind,
-    key: swid && swid !== 'none' ? swid : slug(name),
+    key,
     foundryId: String(document['_id'] ?? ''),
     name,
     description: String(system['description'] ?? ''),

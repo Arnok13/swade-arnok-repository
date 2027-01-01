@@ -2,11 +2,15 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, type OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatAutocompleteModule, type MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -16,7 +20,9 @@ import {
   type CatalogueElement,
   type CatalogueKind,
   cleanDescription,
+  elementRef,
   RANKS,
+  SOURCES,
   type Requirement,
   type Universe,
 } from '@swade-repo/rules';
@@ -24,16 +30,23 @@ import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
 import { ConfirmDelete } from './confirm-delete';
 import { ElementDialog, type ElementDialogData } from './element-dialog';
+import { compareFacet, type Facet, facetLabel, FACETS, facetValue } from './facets';
 import { UniverseApi } from './universe-api';
+
+type Translate = (key: string, params?: Record<string, string>) => string;
 
 @Component({
   imports: [
     MatButtonModule,
     MatButtonToggleModule,
+    MatCardModule,
+    MatAutocompleteModule,
+    MatChipsModule,
     MatExpansionModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatTabsModule,
     MatSlideToggleModule,
     RouterLink,
     TranslocoDirective,
@@ -50,17 +63,73 @@ export class CataloguePage implements OnInit {
   private readonly themes = inject(ThemeService);
 
   protected readonly kinds = CATALOGUE_KINDS;
+  protected readonly kindIcons: Record<CatalogueKind, string> = {
+    ancestry: 'groups',
+    hindrance: 'heart_broken',
+    skill: 'school',
+    edge: 'star',
+    power: 'auto_fix_high',
+  };
   protected readonly clean = cleanDescription;
   protected readonly universe = signal<Universe | undefined>(undefined);
   protected readonly catalogue = signal<Catalogue | undefined>(undefined);
   protected readonly kind = signal<CatalogueKind>('edge');
   protected readonly search = signal('');
+  /** Vide : toutes les origines. */
+  protected readonly origins = signal<CatalogueElement['source'][]>([]);
+  protected readonly filters = signal<Partial<Record<Facet, string[]>>>({});
+  protected readonly sort = signal<'name' | Facet>('name');
+  protected readonly facets = computed(() => FACETS[this.kind()]);
+  protected readonly categorySearch = signal('');
+  protected readonly kindCounts = computed(() => countBy(this.catalogue()?.elements ?? [], (element) => element.kind));
+  /** Valeurs réellement présentes pour la nature affichée. */
+  protected readonly facetOptions = computed(() => {
+    const elements = (this.catalogue()?.elements ?? []).filter((element) => element.kind === this.kind());
+    return this.facets().map((facet) => {
+      const counts = countBy(elements, (element) => facetValue(element, facet));
+      const values = [...counts.keys()].sort((first, second) => compareFacet(facet, first, second));
+      return { facet, values: values.map((value) => ({ value, count: counts.get(value)! })) };
+    });
+  });
+  /** Catégories encore proposées, d'après la saisie. */
+  protected readonly categorySuggestions = computed(() => {
+    const search = fold(this.categorySearch());
+    const chosen = this.filters().category ?? [];
+    return (this.facetOptions().find(({ facet }) => facet === 'category')?.values ?? []).filter(
+      ({ value }) => !chosen.includes(value) && fold(value).includes(search),
+    );
+  });
+  protected readonly filtering = computed(
+    () => !!this.search() || !!this.origins().length || Object.values(this.filters()).some((values) => values.length),
+  );
+  /** Origines présentes dans l'univers, quelle que soit la nature affichée. */
+  protected readonly availableOrigins = computed(() => {
+    const present = new Set(this.catalogue()?.elements.map((element) => element.source));
+    return [...SOURCES, 'universe' as const].filter((source) => present.has(source));
+  });
   protected readonly errors = signal<string[]>([]);
 
   protected readonly shown = computed(() => {
     const search = fold(this.search());
-    return (this.catalogue()?.elements ?? []).filter(
-      (element) => element.kind === this.kind() && fold(element.name).includes(search),
+    // Une valeur disparue (dernier élément propre supprimé) ne doit pas continuer à filtrer.
+    const origins = this.origins().filter((origin) => this.availableOrigins().includes(origin));
+    const filters = this.facetOptions().map(({ facet, values }) => ({
+      facet,
+      wanted: (this.filters()[facet] ?? []).filter((wanted) => values.some(({ value }) => value === wanted)),
+    }));
+    const sort = this.sort();
+    const found = (this.catalogue()?.elements ?? []).filter(
+      (element) =>
+        element.kind === this.kind() &&
+        (!origins.length || origins.includes(element.source)) &&
+        filters.every(({ facet, wanted }) => !wanted.length || wanted.includes(facetValue(element, facet))) &&
+        fold(element.name).includes(search),
+    );
+    // À valeur égale, ou sans autre critère, l'ordre alphabétique.
+    return found.sort(
+      (first, second) =>
+        (sort === 'name' ? 0 : compareFacet(sort, facetValue(first, sort), facetValue(second, sort))) ||
+        first.name.localeCompare(second.name, 'fr'),
     );
   });
   protected readonly bannedCount = computed(() => this.shown().filter((element) => element.banned).length);
@@ -85,9 +154,43 @@ export class CataloguePage implements OnInit {
   }
 
   protected summaryText(element: CatalogueElement, t: (key: string) => string): string {
-    return this.summary(element)
+    const summary = this.summary(element)
       .map(({ key, text }) => [key && t(key), text].filter(Boolean).join(' '))
       .join(', ');
+    return element.kind === 'edge' ? [element.data['category'], summary].filter(Boolean).join(' · ') : summary;
+  }
+
+  protected selectKind(kind: CatalogueKind): void {
+    this.kind.set(kind);
+    this.filters.set({});
+    this.sort.set('name');
+    this.categorySearch.set('');
+  }
+
+  protected reset(): void {
+    this.search.set('');
+    this.origins.set([]);
+    this.filters.set({});
+    this.categorySearch.set('');
+  }
+
+  protected addCategory({ option }: MatAutocompleteSelectedEvent, input: HTMLInputElement): void {
+    this.setFilter('category', [...(this.filters().category ?? []), option.value as string]);
+    this.categorySearch.set('');
+    input.value = '';
+  }
+
+  protected removeCategory(category: string): void {
+    this.setFilter('category', (this.filters().category ?? []).filter((value) => value !== category));
+  }
+
+  protected setFilter(facet: Facet, values: string[]): void {
+    this.filters.update((filters) => ({ ...filters, [facet]: values }));
+  }
+
+  protected facetValueName(facet: Facet, value: string, t: (key: string) => string): string {
+    const { key, text } = facetLabel(facet, value);
+    return key ? t(key) : text!;
   }
 
   /** Parties d'un résumé : clé de traduction, ou texte déjà lisible. */
@@ -99,6 +202,26 @@ export class CataloguePage implements OnInit {
       return ((data['grants'] ?? []) as { name: string }[]).map(({ name }) => ({ text: name }));
     }
     return ((data['requirements'] ?? []) as Requirement[]).map((requirement) => this.requirement(requirement));
+  }
+
+  /** Signale qu'un élément existe sous plusieurs versions, et laquelle est écartée. */
+  protected replacement({ source, versions }: CatalogueElement, t: Translate): string {
+    const others = versions.filter((version) => version !== source);
+    if (!others.length) return '';
+    const key = source === versions.at(-1) ? 'catalogue.replaces' : 'catalogue.otherVersion';
+    return t(key, { sources: others.map((other) => this.originName(other, t)).join(', ') });
+  }
+
+  protected originName(source: CatalogueElement['source'], t: Translate): string {
+    return t(source === 'universe' ? 'catalogue.own' : `sources.${source}`);
+  }
+
+  protected chooseVersion({ ref }: CatalogueElement, source: CatalogueElement['source']): void {
+    this.errors.set([]);
+    this.http.put(`/api/universes/${this.id()}/versions`, { ref, source }).subscribe({
+      next: () => this.load(),
+      error: (error: HttpErrorResponse) => this.fail(error),
+    });
   }
 
   protected sourceNames(sources: readonly string[], t: (key: string) => string): string {
@@ -155,8 +278,8 @@ export class CataloguePage implements OnInit {
   private requirement({ type, selector = '', value = 0, label }: Requirement): { key?: string; text?: string } {
     if (type === 'rank') return { key: `ranks.${RANKS[value]}` };
     if (type === 'attribute') return { key: `attributes.${selector}`, text: `d${value}+` };
-    if (type === 'skill') return { text: `${this.names().get(`skill:${selector}`) ?? selector} d${value}+` };
-    if (type === 'edge') return { text: this.names().get(`edge:${selector}`) ?? selector };
+    if (type === 'skill') return { text: `${this.names().get(elementRef('skill', selector)) ?? selector} d${value}+` };
+    if (type === 'edge') return { text: this.names().get(elementRef('edge', selector)) ?? selector };
     return { text: label ?? '' };
   }
 
@@ -180,6 +303,12 @@ export class CataloguePage implements OnInit {
   private fail(error: HttpErrorResponse): void {
     this.errors.set(errorCodes(error));
   }
+}
+
+function countBy<T, K>(items: readonly T[], key: (item: T) => K): Map<K, number> {
+  const counts = new Map<K, number>();
+  for (const item of items) counts.set(key(item), (counts.get(key(item)) ?? 0) + 1);
+  return counts;
 }
 
 const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();

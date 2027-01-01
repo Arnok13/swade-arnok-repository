@@ -14,23 +14,123 @@
       </div>
     }
 
-    <mat-button-toggle-group [value]="kind()" (change)="kind.set($event.value)" hideSingleSelectionIndicator>
+    <nav mat-tab-nav-bar [tabPanel]="panel" mat-stretch-tabs="false">
       @for (nature of kinds; track nature) {
-        <mat-button-toggle [value]="nature" [attr.data-kind]="nature">{{ t('kinds.' + nature) }}</mat-button-toggle>
+        <button mat-tab-link type="button" [active]="kind() === nature" [attr.data-kind]="nature" (click)="selectKind(nature)">
+          <mat-icon>{{ kindIcons[nature] }}</mat-icon>
+          {{ t('kinds.' + nature) }}
+          <span class="count">{{ kindCounts().get(nature) ?? 0 }}</span>
+        </button>
       }
-    </mat-button-toggle-group>
+    </nav>
 
-    <div class="tools">
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-icon matPrefix>search</mat-icon>
-        <mat-label>{{ t('catalogue.search') }}</mat-label>
-        <input matInput data-field="search" [value]="search()" (input)="search.set($any($event.target).value)" />
-      </mat-form-field>
-      <button matButton="filled" type="button" data-action="add" (click)="edit()">
-        <mat-icon>add</mat-icon>{{ t('catalogue.add') }}
-      </button>
-    </div>
-    <p class="hint">{{ t('catalogue.count', { shown: shown().length, banned: bannedCount() }) }}</p>
+    <mat-tab-nav-panel #panel>
+      <mat-card appearance="filled" class="toolbar">
+        <mat-card-content>
+          <div class="tools">
+            <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic" data-field="search">
+              <mat-icon matPrefix>search</mat-icon>
+              <mat-label>{{ t('catalogue.search') }}</mat-label>
+              <input matInput [value]="search()" (input)="search.set($any($event.target).value)" />
+              @if (search()) {
+                <button matIconButton matSuffix type="button" [attr.aria-label]="t('catalogue.clear')" (click)="search.set('')">
+                  <mat-icon>close</mat-icon>
+                </button>
+              }
+            </mat-form-field>
+            @if (facets().length) {
+              <div class="sort" data-field="sort">
+                <mat-icon aria-hidden="true">sort</mat-icon>
+                <mat-button-toggle-group [value]="sort()" (change)="sort.set($event.value)" [attr.aria-label]="t('catalogue.sortBy')">
+                  <mat-button-toggle value="name" data-value="name">{{ t('catalogue.sortName') }}</mat-button-toggle>
+                  @for (facet of facets(); track facet) {
+                    <mat-button-toggle [value]="facet" [attr.data-value]="facet">{{ t('catalogue.facets.' + facet) }}</mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+              </div>
+            }
+            <button matButton="filled" type="button" data-action="add" (click)="edit()">
+              <mat-icon>add</mat-icon>{{ t('catalogue.add') }}
+            </button>
+          </div>
+
+          @for (option of facetOptions(); track option.facet) {
+            @if (option.facet !== 'category') {
+              <div class="filter" [attr.data-field]="option.facet">
+                <span class="label">{{ t('catalogue.facets.' + option.facet) }}</span>
+                <mat-chip-listbox
+                  multiple
+                  [attr.aria-label]="t('catalogue.facets.' + option.facet)"
+                  (change)="setFilter(option.facet, $event.value)"
+                >
+                  @for (item of option.values; track item.value) {
+                    <mat-chip-option
+                      [value]="item.value"
+                      [selected]="(filters()[option.facet] ?? []).includes(item.value)"
+                      [attr.data-value]="item.value"
+                    >
+                      {{ facetValueName(option.facet, item.value, t) }} <span class="count">{{ item.count }}</span>
+                    </mat-chip-option>
+                  }
+                </mat-chip-listbox>
+              </div>
+            } @else {
+              <div class="filter" data-field="category">
+                <span class="label">{{ t('catalogue.facets.category') }}</span>
+                <mat-form-field appearance="outline" class="categories" subscriptSizing="dynamic">
+                  <mat-chip-grid #grid [attr.aria-label]="t('catalogue.facets.category')">
+                    @for (category of filters().category ?? []; track category) {
+                      <mat-chip-row (removed)="removeCategory(category)">
+                        {{ facetValueName('category', category, t) }}
+                        <button matChipRemove type="button" [attr.aria-label]="t('catalogue.clear')">
+                          <mat-icon>cancel</mat-icon>
+                        </button>
+                      </mat-chip-row>
+                    }
+                  </mat-chip-grid>
+                  <input
+                    #categoryInput
+                    [placeholder]="t('catalogue.addCategory')"
+                    [matChipInputFor]="grid"
+                    [matAutocomplete]="suggestions"
+                    (input)="categorySearch.set(categoryInput.value)"
+                  />
+                  <mat-autocomplete #suggestions (optionSelected)="addCategory($event, categoryInput)">
+                    @for (item of categorySuggestions(); track item.value) {
+                      <mat-option [value]="item.value" [attr.data-value]="item.value">
+                        {{ facetValueName('category', item.value, t) }} <span class="count">{{ item.count }}</span>
+                      </mat-option>
+                    }
+                  </mat-autocomplete>
+                </mat-form-field>
+              </div>
+            }
+          }
+
+          @if (availableOrigins().length > 1) {
+            <div class="filter">
+              <span class="label">{{ t('catalogue.originLabel') }}</span>
+              <mat-chip-listbox multiple [attr.aria-label]="t('catalogue.origin')" (change)="origins.set($event.value)">
+                @for (origin of availableOrigins(); track origin) {
+                  <mat-chip-option [value]="origin" [selected]="origins().includes(origin)" [attr.data-source]="origin">
+                    {{ originName(origin, t) }}
+                  </mat-chip-option>
+                }
+              </mat-chip-listbox>
+            </div>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <div class="results">
+        <p class="hint">{{ t('catalogue.count', { shown: shown().length, banned: bannedCount() }) }}</p>
+        @if (filtering()) {
+          <button matButton type="button" data-action="reset" (click)="reset()">
+            <mat-icon>filter_alt_off</mat-icon>{{ t('catalogue.reset') }}
+          </button>
+        }
+      </div>
+    </mat-tab-nav-panel>
 
     <mat-accordion>
       @for (element of shown(); track element.id ?? element.ref + element.source) {
@@ -39,11 +139,16 @@
             <mat-panel-title>
               <span class="element-name">{{ element.name }}</span>
               <span class="badge" [class.own]="element.source === 'universe'">
-                {{ element.source === 'universe' ? t('catalogue.own') : t('sources.' + element.source) }}
+                {{ originName(element.source, t) }}
               </span>
+              @if (replacement(element, t); as notice) {
+                <span class="badge replacement">
+                  <mat-icon aria-hidden="true">swap_horiz</mat-icon>{{ notice }}
+                </span>
+              }
             </mat-panel-title>
             <mat-panel-description>
-              <span class="summary">{{ summaryText(element, t) }}</span>
+              <span class="summary" [title]="summaryText(element, t)">{{ summaryText(element, t) }}</span>
               <mat-slide-toggle [checked]="!element.banned" (change)="toggle(element)" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
                 {{ t(element.banned ? 'catalogue.banned' : 'catalogue.allowed') }}
               </mat-slide-toggle>
@@ -51,6 +156,23 @@
           </mat-expansion-panel-header>
 
           <ng-template matExpansionPanelContent>
+            @if (element.versions.length > 1) {
+              <div class="versions">
+                <span id="version-{{ element.ref }}">{{ t('catalogue.usedVersion') }}</span>
+                <mat-button-toggle-group
+                  [attr.aria-labelledby]="'version-' + element.ref"
+                  [value]="element.source"
+                  (change)="chooseVersion(element, $event.value)"
+                >
+                  @for (version of element.versions; track version) {
+                    <mat-button-toggle [value]="version" [attr.data-version]="version">
+                      {{ originName(version, t) }}
+                    </mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+              </div>
+            }
+            <p class="full-summary">{{ summaryText(element, t) }}</p>
             @if (!element.description) {
               <p class="hint">{{ t('catalogue.noDescription') }}</p>
             } @else if (element.source === 'universe') {

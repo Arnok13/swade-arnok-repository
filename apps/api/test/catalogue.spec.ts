@@ -46,8 +46,8 @@ describe('universe catalogue', () => {
     const body = await catalogue();
     expect(body.missingSources).toEqual(['scifi']);
     expect(body.elements).toEqual([
-      expect.objectContaining({ ref: 'skill:juggling', name: 'Juggling', source: 'core', banned: false }),
-      expect.objectContaining({ ref: 'edge:sky-dancer', name: 'Sky Dancer', source: 'core', banned: false }),
+      expect.objectContaining({ ref: 'skill:juggling', versions: ['core'], name: 'Juggling', source: 'core', banned: false }),
+      expect.objectContaining({ ref: 'edge:skydancer', name: 'Sky Dancer', source: 'core', banned: false }),
     ]);
   });
 
@@ -81,6 +81,43 @@ describe('universe catalogue', () => {
     await api().delete(url(`/elements/${created.id}`)).expect(204);
     expect(await names()).not.toContain('Two Left Feet');
     await api().delete(url(`/elements/${created.id}`)).expect(404);
+  });
+
+  it('switches between the versions of an element', async () => {
+    const own = { kind: 'skill', name: 'Juggling', data: { attribute: 'smarts' } };
+    const { body: created } = await api().post(url('/elements')).send(own).expect(201);
+    const juggling = async () =>
+      (await catalogue()).elements.filter((e: { ref: string }) => e.ref === 'skill:juggling');
+
+    expect(await juggling()).toEqual([expect.objectContaining({ source: 'universe', versions: ['core', 'universe'] })]);
+    await api().put(url('/versions')).send({ ref: 'skill:juggling', source: 'core' }).expect(204);
+    await api().put(url()).send({ name: 'Orth' }).expect(200);
+    expect(await juggling()).toEqual([expect.objectContaining({ source: 'core' })]);
+    await api().put(url('/versions')).send({ ref: 'skill:juggling', source: 'universe' }).expect(204);
+    expect(await juggling()).toEqual([expect.objectContaining({ source: 'universe' })]);
+    await api().put(url('/versions')).send({ ref: 'skill:juggling', source: 'horror' }).expect(400);
+    await api().delete(url(`/elements/${created.id}`)).expect(204);
+  });
+
+  it('refuses an own element which only differs from another by its writing', async () => {
+    const elf = { kind: 'ancestry', name: 'Sky Elf', data: { grants: [] } };
+    const { body: created } = await api().post(url('/elements')).send(elf).expect(201);
+
+    await api().post(url('/elements')).send({ ...elf, name: 'Sky Elves' }).expect(409);
+    await api().delete(url(`/elements/${created.id}`)).expect(204);
+  });
+
+  it('reads and changes a universe saved before bans and versions existed', async () => {
+    const { default: mongoose } = await import('mongoose');
+    const connection = await mongoose.createConnection(mongo.getUri()).asPromise();
+    const { insertedId } = await connection.collection('universes').insertOne({ name: 'Old', theme: 'neutral' });
+    await connection.close();
+    const old = `/api/universes/${insertedId}`;
+
+    await api().get(`${old}/catalogue`).expect(200);
+    await api().put(`${old}/bans`).send({ ref: 'edge:skydancer', banned: true }).expect(204);
+    await api().put(`${old}/versions`).send({ ref: 'edge:skydancer', source: 'core' }).expect(204);
+    await api().delete(old).expect(204);
   });
 
   it('rejects an invalid element', async () => {

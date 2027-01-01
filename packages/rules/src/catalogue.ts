@@ -1,5 +1,5 @@
 import type { Anomaly } from './conformity.js';
-import { type ElementKind, type GameElement, SOURCES, slug } from './content.js';
+import { type ElementKind, type GameElement, isAutomatic, SOURCES, slug } from './content.js';
 import type { Companion } from './universe.js';
 
 /** Natures que le MJ consulte, ajoute et interdit ; les capacités suivent leur ascendance. */
@@ -35,6 +35,13 @@ export interface CatalogueElement extends StoredElement {
   /** Référence stable, utilisée pour les interdits. */
   ref: string;
   banned: boolean;
+  /** Origines proposant cet élément, par priorité croissante ; une seule est affichée. */
+  versions: StoredElement['source'][];
+}
+
+export interface VersionChoice {
+  ref: string;
+  source: StoredElement['source'];
 }
 
 export interface Catalogue {
@@ -49,29 +56,65 @@ const REF = new RegExp(`^(${CATALOGUE_KINDS.join('|')}):[a-z0-9-_]+$`, 'i');
 
 export const isElementRef = (ref: unknown): ref is string => typeof ref === 'string' && REF.test(ref);
 
-/** Base, puis compagnons de l'univers, puis éléments propres : le dernier l'emporte. */
+/**
+ * Référence commune aux versions d'un élément : la ponctuation ne compte pas, ni,
+ * pour les ascendances, le singulier ou le pluriel (« Avion » et « Avions »).
+ */
+export function elementRef(kind: string, key: string): string {
+  const words = key.toLowerCase().split(/[-_]/);
+  return `${kind}:${(kind === 'ancestry' ? words.map(singular) : words).join('')}`;
+}
+
+/** Réécrit une référence enregistrée sous une forme antérieure. */
+export function normalizeRef(ref: string): string {
+  const [kind = '', key = ''] = ref.split(':');
+  return elementRef(kind, key);
+}
+
+function singular(word: string): string {
+  return word
+    .replace(/ves$/, 'f')
+    .replace(/ies$/, 'y')
+    .replace(/([^s])s$/, '$1');
+}
+
+/**
+ * Une seule version par élément : celle choisie pour l'univers, sinon la dernière
+ * dans l'ordre base, compagnons, éléments propres.
+ */
 export function resolveCatalogue(
   elements: readonly StoredElement[],
-  universe: { companions: readonly Companion[]; banned: readonly string[] },
+  universe: {
+    companions: readonly Companion[];
+    banned: readonly string[];
+    versions: readonly VersionChoice[];
+  },
 ): CatalogueElement[] {
   const order: StoredElement['source'][] = [
     ...SOURCES.filter((source) => source === 'core' || universe.companions.includes(source as Companion)),
     'universe',
   ];
-  const banned = new Set(universe.banned);
-  const byRef = new Map<string, CatalogueElement[]>();
+  const banned = new Set(universe.banned.map(normalizeRef));
+  const chosen = new Map(universe.versions.map(({ ref, source }) => [ref, source]));
+  const byRef = new Map<string, Map<StoredElement['source'], StoredElement[]>>();
 
   for (const source of order) {
-    const found = new Map<string, CatalogueElement[]>();
     for (const element of elements) {
-      if (element.source !== source || element.kind === 'ability') continue;
-      const ref = `${element.kind}:${element.key}`;
-      found.set(ref, [...(found.get(ref) ?? []), { ...element, ref, banned: banned.has(ref) }]);
+      if (element.source !== source || element.kind === 'ability' || isAutomatic(element.kind, element.key)) continue;
+      const ref = elementRef(element.kind, element.key);
+      const sources = byRef.get(ref) ?? new Map<StoredElement['source'], StoredElement[]>();
+      byRef.set(ref, sources.set(source, [...(sources.get(source) ?? []), element]));
     }
-    found.forEach((same, ref) => byRef.set(ref, same));
   }
 
-  return [...byRef.values()].flat().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return [...byRef]
+    .flatMap(([ref, sources]) => {
+      const versions = [...sources.keys()];
+      const choice = chosen.get(ref);
+      const used = choice && sources.has(choice) ? choice : versions[versions.length - 1]!;
+      return sources.get(used)!.map((element) => ({ ...element, ref, banned: banned.has(ref), versions }));
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
 
 /** Valide un élément propre à un univers ; `element` n'est défini que sans anomalie. */

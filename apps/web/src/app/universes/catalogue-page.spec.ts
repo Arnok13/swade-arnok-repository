@@ -15,6 +15,7 @@ const element = (name: string, changes: Partial<CatalogueElement> = {}): Catalog
   description: `<p>About ${name}</p>`,
   data: { requirements: [{ type: 'rank', value: 1 }, { type: 'attribute', selector: 'agility', value: 8 }] },
   banned: false,
+  versions: [changes.source ?? 'core'],
   ...changes,
 });
 
@@ -58,19 +59,66 @@ describe('CataloguePage', () => {
 
     expect(document.documentElement.dataset['theme']).toBe('horror');
     expect(page.textContent).toContain('Catalogue de Orth');
-    expect(names()).toEqual(['Brave', 'Alert', 'Homemade']);
+    expect(names()).toEqual(['Alert', 'Brave', 'Homemade']);
     expect(page.textContent).toContain('Aguerri, Agilité d8+');
   });
 
   it('filters by nature and by name', async () => {
     const { click, type, names } = await render();
 
-    await type('[data-field="search"]', 'bra');
+    await type('[data-field="search"] input', 'bra');
     expect(names()).toEqual(['Brave']);
 
-    await type('[data-field="search"]', '');
-    await click('[data-kind="hindrance"] button');
+    await type('[data-field="search"] input', '');
+    await click('[data-kind="hindrance"]');
     expect(names()).toEqual(['Clumsy']);
+  });
+
+  it('filters by origin, several at once, across natures', async () => {
+    const { page, click, names } = await render();
+    const chips = () => [...page.querySelectorAll('[data-source]')].map((chip) => chip.getAttribute('data-source'));
+    expect(chips()).toEqual(['core', 'universe']);
+
+    await click('[data-source="universe"] button');
+    expect(names()).toEqual(['Homemade']);
+    await click('[data-kind="hindrance"]');
+    expect(names()).toEqual([]);
+
+    await click('[data-source="core"] button');
+    expect(names()).toEqual(['Clumsy']);
+
+    await click('[data-source="core"] button');
+    await click('[data-source="universe"] button');
+    await click('[data-kind="edge"]');
+    expect(names()).toEqual(['Alert', 'Brave', 'Homemade']);
+  });
+
+  it('signals a replacement and switches the version', async () => {
+    const { fixture, http, page, click } = await render();
+    expect(page.querySelector('[data-ref="edge:brave"]')?.textContent).not.toContain('Remplace');
+    const versions = ['core', 'fantasy'] as const;
+    await click('[data-kind="hindrance"]');
+    await click('[data-kind="edge"]');
+    fixture.componentInstance['catalogue'].set({
+      elements: [element('Brave', { source: 'fantasy', versions: [...versions] })],
+      missingSources: [],
+    });
+    await fixture.whenStable();
+    const row = () => page.querySelector('[data-ref="edge:brave"]')!;
+    expect(row().textContent).toContain('Remplace : Livre de base');
+
+    await click('[data-ref="edge:brave"] mat-expansion-panel-header');
+    await click('[data-ref="edge:brave"] [data-version="core"] button');
+
+    const request = http.expectOne({ method: 'PUT', url: '/api/universes/7/versions' });
+    expect(request.request.body).toEqual({ ref: 'edge:brave', source: 'core' });
+    request.flush(null);
+    http.expectOne('/api/universes/7/catalogue').flush({
+      elements: [element('Brave', { versions: [...versions] })],
+      missingSources: [],
+    });
+    await fixture.whenStable();
+    expect(row().textContent).toContain('Autre version : Compagnon Fantasy');
   });
 
   it('bans an element', async () => {
@@ -123,5 +171,135 @@ describe('CataloguePage', () => {
     await vi.waitFor(() => http.expectOne({ method: 'DELETE', url: '/api/universes/7/elements/e1' }).flush(null));
     await fixture.whenStable();
     expect(page.querySelector('[data-ref="edge:homemade"]')).toBeNull();
+  });
+});
+
+describe('CataloguePage filters and sorting', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [CataloguePage, provideTranslocoTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  const edge = (name: string, category: string, rank: number) =>
+    element(name, { data: { category, requirements: [{ type: 'rank', value: rank }] } });
+  const other = (name: string, kind: CatalogueElement['kind'], data: Record<string, unknown>) =>
+    element(name, { kind, data, ref: `${kind}:${name.toLowerCase()}` });
+
+  async function render() {
+    const fixture = TestBed.createComponent(CataloguePage);
+    fixture.componentRef.setInput('id', '7');
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'neutral', companions: [], rules: [] });
+    http.expectOne('/api/universes/7/catalogue').flush({
+      missingSources: [],
+      elements: [
+        edge('Ace', 'Professional', 0),
+        edge('Block', 'Combat', 1),
+        edge('Command', 'Leadership', 0),
+        edge('Dodge', 'Combat', 0),
+        other('Greedy', 'hindrance', { severity: 'either' }),
+        other('Mean', 'hindrance', { severity: 'minor' }),
+        other('Vow', 'hindrance', { severity: 'major' }),
+        other('Athletics', 'skill', { attribute: 'agility' }),
+        other('Science', 'skill', { attribute: 'smarts' }),
+        other('Blast', 'power', { rank: 'Seasoned', pp: 3 }),
+        other('Bolt', 'power', { rank: 'Novice', pp: 1 }),
+        other('Zombie', 'power', { rank: 'Veteran', pp: 3 }),
+        other('Arcane', 'power', { rank: 'Veteran', pp: 2 }),
+      ],
+    });
+    await fixture.whenStable();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const click = async (selector: string, root: ParentNode = page) => {
+      root.querySelector<HTMLElement>(selector)!.click();
+      await fixture.whenStable();
+    };
+    /** Clique des puces de filtre, ou un critère de tri. */
+    const choose = async (field: string, ...values: string[]) => {
+      for (const value of values) await click(`[data-field="${field}"] [data-value="${value}"] button`);
+    };
+    /** Saisit le début d'une catégorie puis retient la suggestion. */
+    const category = async (typed: string, value: string) => {
+      const input = page.querySelector<HTMLInputElement>('[data-field="category"] input')!;
+      input.focus();
+      input.dispatchEvent(new Event('focusin'));
+      input.value = typed;
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      await click(`mat-option[data-value="${value}"]`, document.body);
+    };
+    const nature = (kind: string) => click(`[data-kind="${kind}"]`);
+    const names = () => [...page.querySelectorAll('.element-name')].map((node) => node.textContent?.trim());
+    const fields = () => [...page.querySelectorAll('[data-field]')].map((node) => node.getAttribute('data-field'));
+    return { page, click, choose, category, nature, names, fields };
+  }
+
+  it('shows the category of the edges, and combines category and rank', async () => {
+    const { page, choose, category, names, fields } = await render();
+    expect(fields()).toEqual(['search', 'sort', 'category', 'rank']);
+    expect(page.querySelector('[data-ref="edge:block"]')?.textContent).toContain('Combat · Aguerri');
+
+    await category('comb', 'Combat');
+    expect(names()).toEqual(['Block', 'Dodge']);
+    await choose('rank', 'Novice');
+    expect(names()).toEqual(['Dodge']);
+  });
+
+  it('sorts the edges by rank or by category, then by name', async () => {
+    const { choose, names } = await render();
+
+    await choose('sort', 'rank');
+    expect(names()).toEqual(['Ace', 'Command', 'Dodge', 'Block']);
+    await choose('sort', 'category');
+    expect(names()).toEqual(['Block', 'Dodge', 'Command', 'Ace']);
+  });
+
+  it('filters and sorts the hindrances by severity', async () => {
+    const { nature, choose, names, fields } = await render();
+    await nature('hindrance');
+    expect(fields()).toEqual(['search', 'sort', 'severity']);
+
+    await choose('sort', 'severity');
+    expect(names()).toEqual(['Mean', 'Vow', 'Greedy']);
+    await choose('severity', 'major', 'either');
+    expect(names()).toEqual(['Vow', 'Greedy']);
+  });
+
+  it('counts each value, and resets every filter at once', async () => {
+    const { page, click, choose, category, names } = await render();
+    expect(page.querySelector('[data-field="rank"] [data-value="Novice"]')?.textContent).toContain('3');
+    expect(page.querySelector('[data-kind="power"]')?.textContent).toContain('4');
+    expect(page.querySelector('[data-action="reset"]')).toBeNull();
+
+    await category('comb', 'Combat');
+    await choose('rank', 'Seasoned');
+    expect(names()).toEqual(['Block']);
+    await click('[data-action="reset"]');
+    expect(names()).toHaveLength(4);
+  });
+
+  it('filters the skills by linked attribute', async () => {
+    const { nature, choose, names } = await render();
+    await nature('skill');
+
+    await choose('attribute', 'smarts');
+    expect(names()).toEqual(['Science']);
+  });
+
+  it('sorts and filters the powers by rank, and forgets both on another nature', async () => {
+    const { nature, choose, names } = await render();
+    await nature('power');
+
+    await choose('sort', 'rank');
+    expect(names()).toEqual(['Bolt', 'Blast', 'Arcane', 'Zombie']);
+    await choose('rank', 'Veteran');
+    expect(names()).toEqual(['Arcane', 'Zombie']);
+
+    await nature('edge');
+    expect(names()).toEqual(['Ace', 'Block', 'Command', 'Dodge']);
   });
 });

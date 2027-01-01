@@ -153,7 +153,24 @@
     "goImport": "Importer",
     "noDescription": "Pas de description.",
     "deleteTitle": "Supprimer l’élément ?",
-    "back": "Retour aux univers"
+    "back": "Retour aux univers",
+    "origin": "Filtrer par origine",
+    "replaces": "Remplace : {{ sources }}",
+    "otherVersion": "Autre version : {{ sources }}",
+    "usedVersion": "Version utilisée dans cet univers",
+    "sortBy": "Trier par",
+    "sortName": "Nom",
+    "noCategory": "Sans catégorie",
+    "facets": {
+      "severity": "Gravité",
+      "attribute": "Attribut lié",
+      "category": "Catégorie",
+      "rank": "Rang"
+    },
+    "clear": "Effacer",
+    "reset": "Réinitialiser les filtres",
+    "addCategory": "Choisir une ou plusieurs catégories…",
+    "originLabel": "Origine"
   },
   "element": {
     "create": "Nouvel élément : {{ kind }}",

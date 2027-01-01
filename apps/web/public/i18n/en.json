@@ -153,7 +153,24 @@
     "goImport": "Import",
     "noDescription": "No description.",
     "deleteTitle": "Delete the element?",
-    "back": "Back to settings"
+    "back": "Back to settings",
+    "origin": "Filter by origin",
+    "replaces": "Replaces: {{ sources }}",
+    "otherVersion": "Other version: {{ sources }}",
+    "usedVersion": "Version used in this setting",
+    "sortBy": "Sort by",
+    "sortName": "Name",
+    "noCategory": "No category",
+    "facets": {
+      "severity": "Severity",
+      "attribute": "Linked attribute",
+      "category": "Category",
+      "rank": "Rank"
+    },
+    "clear": "Clear",
+    "reset": "Reset filters",
+    "addCategory": "Pick one or more categories…",
+    "originLabel": "Origin"
   },
   "element": {
     "create": "New element: {{ kind }}",

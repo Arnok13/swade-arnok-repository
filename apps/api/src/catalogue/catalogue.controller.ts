@@ -16,6 +16,12 @@ export class CatalogueController {
     return this.catalogue.ban(universeId, body.ref, body.banned);
   }
 
+  @Put('versions')
+  @HttpCode(204)
+  version(@Param('universeId') universeId: string, @Body() body: { ref?: unknown; source?: unknown }) {
+    return this.catalogue.chooseVersion(universeId, body.ref, body.source);
+  }
+
   @Post('elements')
   create(@Param('universeId') universeId: string, @Body() body: unknown) {
     return this.catalogue.create(universeId, body);
