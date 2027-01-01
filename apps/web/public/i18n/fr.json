@@ -32,7 +32,13 @@
     "amount": "Modificateur",
     "budget": "Budget de création",
     "deleteTitle": "Supprimer l’univers ?",
-    "deleteMessage": "« {{ name }} » sera définitivement supprimé."
+    "deleteMessage": "« {{ name }} » sera définitivement supprimé.",
+    "chooseLogo": "Choisir un logo",
+    "removeLogo": "Retirer le logo",
+    "deleteWarning": "Ses personnages et ses éléments propres le seront aussi.",
+    "chooseBackground": "Choisir une image de fond",
+    "removeBackground": "Retirer l’image de fond",
+    "ancestryPoints": "Total de points d’une ascendance"
   },
   "common": {
     "save": "Enregistrer",
@@ -81,7 +87,14 @@
         "effect": {
           "invalid": "Chaque effet doit avoir un type et un modificateur entier non nul, entre -100 et 100."
         }
-      }
+      },
+      "logo": {
+        "invalid": "Image inutilisable. Choisissez un fichier PNG, JPEG ou WebP."
+      },
+      "background": {
+        "invalid": "Image de fond inutilisable. Choisissez un fichier PNG, JPEG ou WebP."
+      },
+      "ancestry-points": "Le total de points d’ascendance doit être un entier entre -10 et 20."
     },
     "foundry": {
       "path": {
@@ -108,6 +121,16 @@
       },
       "requirement": {
         "invalid": "Un prérequis est incomplet."
+      },
+      "ancestry": {
+        "points": "Le total de points de l’ascendance ne correspond pas à celui de l’univers."
+      }
+    },
+    "character": {
+      "invalid": "La fiche est invalide.",
+      "name": {
+        "required": "Le nom du personnage est obligatoire.",
+        "too-long": "Le nom ne doit pas dépasser 80 caractères."
       }
     }
   },
@@ -218,5 +241,163 @@
     "Veteran": "Vétéran",
     "Heroic": "Héroïque",
     "Legendary": "Légendaire"
+  },
+  "characters": {
+    "open": "Personnages",
+    "title": "Personnages de {{ name }}",
+    "newPc": "Nouveau PJ",
+    "newNpc": "Nouveau PNJ",
+    "empty": "Aucun personnage pour le moment.",
+    "deleteTitle": "Supprimer le personnage ?",
+    "kinds": {
+      "pc": "PJ",
+      "npc": "PNJ"
+    }
+  },
+  "status": {
+    "compliant": "Conforme",
+    "waived": "Conforme par dérogation",
+    "non-compliant": "Non conforme"
+  },
+  "editor": {
+    "back": "Retour aux personnages",
+    "unnamed": "Nouveau personnage",
+    "name": "Nom",
+    "rank": "Rang",
+    "ancestry": "Ascendance",
+    "heritage": "Héritage",
+    "heritageEdge": "Atout gratuit",
+    "heritageAgility": "Agilité",
+    "grantedByAncestry": "Accordé par l’ascendance :",
+    "extraFunds": "Points de Handicaps convertis en argent",
+    "freeEdges": "Atouts gratuits",
+    "hindrancePoints": "Points de Handicaps",
+    "decrease": "Diminuer",
+    "increase": "Augmenter",
+    "take": "Prendre",
+    "remove": "Retirer",
+    "imposed": "Imposé",
+    "eligibleOnly": "Accessibles seulement",
+    "noArcane": "Prenez un Atout Arcanes pour choisir des pouvoirs.",
+    "describe": "Description de {{ name }}",
+    "conformity": "Conformité",
+    "noAnomaly": "Aucun écart aux règles.",
+    "waive": "Accorder une dérogation",
+    "revoke": "Retirer la dérogation",
+    "notExportable": "Personnage non conforme : il ne pourra pas être exporté.",
+    "leave": "Des modifications ne sont pas enregistrées. Quitter quand même ?",
+    "upToDate": "Fiche enregistrée",
+    "steps": {
+      "identity": "Identité et ascendance",
+      "hindrances": "Handicaps",
+      "attributes": "Attributs",
+      "skills": "Compétences",
+      "edges": "Atouts",
+      "powers": "Pouvoirs",
+      "abilities": "Capacités"
+    },
+    "next": "Étape suivante",
+    "previous": "Étape précédente",
+    "abilities": "Capacités de l’ascendance :",
+    "startingDice": "Dés de départ :",
+    "spending": {
+      "title": "Points de Handicaps gagnés : {{ gained }} (4 au maximum)",
+      "hint": "Mineur 1 point, Majeur 2 points. Prenez un attribut, un Atout ou des compétences au-delà du budget : les points sont décomptés ici.",
+      "attributes": "Attributs (2 par dé)",
+      "edges": "Atouts (2 chacun)",
+      "skills": "Compétences (1 par point)",
+      "funds": "Fonds (1 chacun)",
+      "remaining": "Restants"
+    },
+    "advances": "Progressions",
+    "fromAncestry": "De l’ascendance",
+    "extraAbilities": "Capacités supplémentaires",
+    "abilityWaiver": "Pour un PJ, chaque capacité ajoutée demande une dérogation.",
+    "sheet": "Feuille de personnage",
+    "toCheck": "À vérifier",
+    "unmet": "Prérequis non rempli"
+  },
+  "anomalies": {
+    "ancestry": {
+      "missing": "Choisissez une ascendance."
+    },
+    "heritage": {
+      "missing": "Choisissez l’Héritage.",
+      "not-offered": "Cette ascendance ne propose pas d’Héritage."
+    },
+    "element": {
+      "unknown": "{{ name }} n’existe pas dans cet univers.",
+      "banned": "{{ name }} est interdit dans cet univers.",
+      "duplicate": "{{ name }} apparaît plusieurs fois."
+    },
+    "attribute": {
+      "die-invalid": "{{ name }} : valeur hors limites."
+    },
+    "skill": {
+      "die-invalid": "{{ name }} : valeur hors limites."
+    },
+    "hindrance": {
+      "severity": "{{ name }} : gravité non permise."
+    },
+    "hindrances": {
+      "unused": "Points de Handicaps non utilisés : {{ points }}."
+    },
+    "budget": {
+      "overspent": "Dépassement : points de Handicaps manquants : {{ points }}."
+    },
+    "attributes": {
+      "unspent": "Points d’attributs à dépenser : {{ points }}."
+    },
+    "skills": {
+      "unspent": "Points de compétences à dépenser : {{ points }}."
+    },
+    "edges": {
+      "unused": "Atouts gratuits à choisir : {{ points }}."
+    },
+    "power": {
+      "no-arcane-background": "Des pouvoirs sans Atout Arcanes.",
+      "rank": "{{ name }} : Rang insuffisant.",
+      "not-available": "{{ name }} n’est pas accessible avec ces Arcanes.",
+      "package-incomplete": "{{ name }} : prenez un lot de pouvoirs complet.",
+      "count-unknown": "{{ name }} : nombre de pouvoirs à vérifier par le MJ.",
+      "count-exceeded": "Pouvoirs en trop : {{ points }}.",
+      "count-unused": "Pouvoirs à choisir : {{ points }}."
+    },
+    "requirement": {
+      "rank": "{{ name }} : nécessite {{ requirement }}.",
+      "attribute": "{{ name }} : nécessite {{ requirement }}.",
+      "skill": "{{ name }} : nécessite {{ requirement }}.",
+      "edge": "{{ name }} : nécessite {{ requirement }}.",
+      "hindrance": "{{ name }} : nécessite {{ requirement }}.",
+      "power": "{{ name }} : nécessite {{ requirement }}.",
+      "any": "{{ name }} : nécessite {{ requirement }}.",
+      "manual": "{{ name }} : à vérifier par le MJ ({{ requirement }})."
+    },
+    "ability": {
+      "not-allowed": "{{ name }} : capacité réservée, à accorder par le MJ."
+    }
+  },
+  "stats": {
+    "pace": "Allure",
+    "parry": "Parade",
+    "toughness": "Résistance",
+    "size": "Taille"
+  },
+  "builder": {
+    "total": "Points",
+    "level": "Palier",
+    "addAbility": "Ajouter une capacité",
+    "addHindrance": "Ajouter un Handicap",
+    "addEdge": "Ajouter un Atout",
+    "addSkill": "Ajouter une compétence de départ",
+    "noCost": "Aucun coût connu : réimportez le contenu de jeu."
+  },
+  "spend": {
+    "title": "Dépense de points de Handicaps",
+    "accept": "Dépenser",
+    "confirm": "Dépenser {{ points }} point(s) de Handicaps pour {{ what }} ?",
+    "short": "Points de Handicaps insuffisants pour {{ what }} ({{ points }} nécessaire(s), {{ remaining }} restant(s)). La fiche sera non conforme. Continuer ?",
+    "included": "dont {{ count }} par Handicaps",
+    "left": "{{count}} à dépenser"
   }
 }

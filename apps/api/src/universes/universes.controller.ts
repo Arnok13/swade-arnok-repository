@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, StreamableFile } from '@nestjs/common';
 import { UniversesService } from './universes.service.js';
 
 @Controller('universes')
@@ -23,6 +23,24 @@ export class UniversesController {
   @Put(':id')
   update(@Param('id') id: string, @Body() body: unknown) {
     return this.universes.update(id, body);
+  }
+
+  @Put(':id/logo')
+  @HttpCode(204)
+  logo(@Param('id') id: string, @Body() body: { logo?: unknown }) {
+    return this.universes.setLogo(id, body.logo);
+  }
+
+  @Put(':id/background')
+  @HttpCode(204)
+  setBackground(@Param('id') id: string, @Body() body: { image?: unknown }) {
+    return this.universes.setBackground(id, body.image);
+  }
+
+  @Get(':id/background')
+  async background(@Param('id') id: string) {
+    const { type, bytes } = await this.universes.background(id);
+    return new StreamableFile(bytes, { type });
   }
 
   @Delete(':id')

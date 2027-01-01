@@ -5,4 +5,6 @@ export * from './catalogue.js';
 export * from './ancestry.js';
 export * from './character.js';
 export * from './creation.js';
+export * from './requirements.js';
 export * from './arcane.js';
+export * from './ability.js';

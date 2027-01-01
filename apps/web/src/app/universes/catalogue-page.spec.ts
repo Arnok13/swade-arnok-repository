@@ -36,7 +36,7 @@ describe('CataloguePage', () => {
     fixture.detectChanges();
     http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [] });
     const elements = [element('Brave'), element('Alert'), own, element('Clumsy', { kind: 'hindrance', data: { severity: 'major' } })];
-    http.expectOne('/api/universes/7/catalogue').flush({ elements, missingSources });
+    http.expectOne('/api/universes/7/catalogue').flush({ elements, abilities: [], missingSources });
     await fixture.whenStable();
 
     const page = fixture.nativeElement as HTMLElement;
@@ -101,6 +101,7 @@ describe('CataloguePage', () => {
     await click('[data-kind="edge"]');
     fixture.componentInstance['catalogue'].set({
       elements: [element('Brave', { source: 'fantasy', versions: [...versions] })],
+      abilities: [],
       missingSources: [],
     });
     await fixture.whenStable();
@@ -115,6 +116,7 @@ describe('CataloguePage', () => {
     request.flush(null);
     http.expectOne('/api/universes/7/catalogue').flush({
       elements: [element('Brave', { versions: [...versions] })],
+      abilities: [],
       missingSources: [],
     });
     await fixture.whenStable();
@@ -156,7 +158,7 @@ describe('CataloguePage', () => {
     });
     request.flush({});
     await fixture.whenStable();
-    await vi.waitFor(() => http.expectOne('/api/universes/7/catalogue').flush({ elements: [], missingSources: [] }));
+    await vi.waitFor(() => http.expectOne('/api/universes/7/catalogue').flush({ elements: [], abilities: [], missingSources: [] }));
   });
 
   it('only lets the own elements be changed, and shows their text as typed', async () => {
@@ -194,6 +196,7 @@ describe('CataloguePage filters and sorting', () => {
     fixture.detectChanges();
     http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'neutral', companions: [], rules: [] });
     http.expectOne('/api/universes/7/catalogue').flush({
+      abilities: [],
       missingSources: [],
       elements: [
         edge('Ace', 'Professional', 0),

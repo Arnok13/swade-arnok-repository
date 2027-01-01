@@ -1,0 +1,238 @@
+:host {
+  display: block;
+  max-width: 64rem;
+}
+
+.sheet-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 1rem;
+
+  mat-card-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+  }
+}
+
+.title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 10rem;
+
+  .name {
+    font: var(--mat-sys-title-large);
+    color: var(--mat-sys-primary);
+  }
+}
+
+.budgets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+
+  div {
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.5rem;
+    background: var(--mat-sys-surface);
+    text-align: center;
+  }
+
+  .over {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+
+  dt {
+    font: var(--mat-sys-label-small);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+  }
+
+  .extra {
+    font: var(--mat-sys-label-small);
+  }
+}
+
+.spending {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--mat-sys-surface-container);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.5rem;
+}
+
+.grow {
+  flex: 1;
+}
+
+.list {
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  &.chosen {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  .label {
+    flex: 0 0 14rem;
+    font: var(--mat-sys-title-small);
+  }
+
+  .summary {
+    flex: 1;
+    min-width: 10rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .unmet {
+    color: var(--mat-sys-error);
+
+    mat-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+      font-size: 1.125rem;
+      vertical-align: text-bottom;
+    }
+  }
+}
+
+.die {
+  min-width: 3.5rem;
+  text-align: center;
+  font: var(--mat-sys-title-medium);
+}
+
+.description {
+  flex-basis: 100%;
+  padding: 0.5rem 1rem;
+}
+
+.typed {
+  white-space: pre-wrap;
+}
+
+.granted {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 0.75rem;
+
+  mat-icon {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+  }
+}
+
+.anomalies {
+  margin-top: 1rem;
+}
+
+.anomaly {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+
+  &.error mat-icon {
+    color: var(--mat-sys-error);
+  }
+
+  &.waived mat-icon {
+    color: var(--mat-sys-tertiary);
+  }
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error:is(p) {
+  color: var(--mat-sys-error);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.no-info {
+  flex: none;
+  width: var(--mat-icon-button-state-layer-size, 40px);
+}
+
+// Handicaps : bleu et contour pour Mineur, orange et fond plein pour Majeur. Ce couple reste
+// distinct pour les daltoniens ; le libellé, les chevrons et le remplissage le doublent (RGAA).
+.severity-minor {
+  --severity: light-dark(#0b57a4, #a8c8ff);
+  --on-severity: light-dark(#ffffff, #002f65);
+}
+
+.severity-major {
+  --severity: light-dark(#8f4200, #ffb77c);
+  --on-severity: light-dark(#ffffff, #4d2600);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 0.5rem;
+  padding: 0.125rem 0.75rem 0.125rem 0.5rem;
+  border: 1px solid var(--severity);
+  border-radius: 1rem;
+  background: var(--mat-sys-surface);
+  color: var(--severity);
+
+  &.severity-major {
+    background: var(--severity);
+    color: var(--on-severity);
+    font-weight: 600;
+  }
+
+  mat-icon {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+  }
+}
+
+button[class*='severity-'] {
+  --mat-button-outlined-label-text-color: var(--severity);
+  --mat-button-outlined-outline-color: var(--severity);
+  --mat-button-outlined-state-layer-color: var(--severity);
+  --mat-button-filled-container-color: var(--severity);
+  --mat-button-filled-label-text-color: var(--on-severity);
+
+  &:not(.mat-mdc-unelevated-button) {
+    background: var(--mat-sys-surface);
+  }
+}

@@ -7,6 +7,7 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 - **TDD** au front comme au back : test en échec d'abord.
 - Règles de jeu : fonctions pures dans `packages/rules`. Le moteur et l'API renvoient des codes (`Anomaly.code`), jamais de texte affiché.
 - Tout texte d'interface passe par Transloco ; `fr.json` et `en.json` ont les mêmes clés (testé).
+- Accessibilité : RGAA et daltonisme. Jamais la couleur seule (libellé, icône ou forme en plus), couples bleu/orange plutôt que rouge/vert ou ambre/rouge, contraste d’au moins 4,5:1, noms accessibles explicites.
 - Modules ES partout : imports relatifs en `.js` dans `apps/api` et `packages/rules`. Importer `mongoose` par défaut (les exports nommés échouent sous Node, pas sous Vitest).
 - Aucun contenu officiel Pinnacle dans le dépôt (il est destiné à GitHub).
 
@@ -27,7 +28,7 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 1. Socle (fait).
 2. Univers : gestion, thèmes, compagnons, règles, import Foundry, catalogue, éléments propres et interdits (fait).
 3. Moteur de règles de création (fait).
-4. Personnages : assistant pas à pas.
+4. Personnages : assistant pas à pas (fait).
 5. Duplication d'univers, avec ou sans personnages.
 
 ## Repères
@@ -43,3 +44,10 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 - Bonus d'ascendance : effets Foundry sur les types de dé (ascendance et capacités accordées). Les armes naturelles ne sont pas importées .
 - Assistant de personnage (étape 4) : ne proposer que les éléments autorisés dans l'univers (PJ comme PNJ). L'avertissement ou l'erreur « interdit » ne concerne que les personnages existants après un changement des règles.
 - Pouvoirs et points de pouvoir de départ : lus dans la description de l'Atout Arcanes (`arcaneRules`), aucune valeur en dur. Il en va de même des pouvoirs imposés, de la liste autorisée et des lots des Mystic Powers, reconnus par le nom des pouvoirs du catalogue. Sans liste dans la description (livre de base, domaines du Clerc et du Druide), aucune restriction ; les pouvoirs créés pour l'univers sont toujours permis. Un pouvoir imposé ou fourni par un lot échappe au contrôle de rang. Les pouvoirs imposés sont attribués d'office (`CreationResult.powers.granted`, PJ et PNJ) : ils ne dépendent pas de `character.powers` et l'interface doit les afficher verrouillés.
+- Personnages : la fiche saisie est validée par `parseCharacter` et stockée telle quelle ; la conformité est recalculée à chaque lecture, jamais enregistrée. `changeAncestry` et `rebase` conservent les types de dé achetés. Les codes d'écart du moteur ont tous une traduction (`anomalies.*`, liste testée dans `i18n.spec.ts`).
+- Images d'univers (logo, fond) : hors de `UniverseInput` ; le fond est servi à part (`/api/universes/:id/background`). La duplication devra les copier. Sans logo, l'icône du thème reste.
+- Capacités et ascendances composées : le coût des capacités est lu dans les tableaux des journaux Foundry (`parseAbilityValues`) ; une ascendance créée dans un univers doit totaliser `ancestryPoints` (2 par défaut), sinon refus (`element.ancestry.points`). Les ascendances importées ne sont pas contrôlées. Les capacités données à un PJ hors ascendance demandent une dérogation ; libres pour un PNJ.
+- Progressions : on saisit leur nombre, le rang en est déduit (`rankOfAdvances`). Elles n'accordent encore aucun point.
+- Handicaps : la dépense des points est confirmée (PJ) et relève le maximum affiché au lieu de le dépasser.
+- Statistiques de la fiche (Allure, Parade, Résistance, Taille) : `derivedStats`, à partir des effets importés.
+- Choix des Atouts : un PJ ne voit par défaut que les accessibles (désactivable), un PNJ voit tout avec avertissements. Les prérequis en texte libre restent proposés, marqués « À vérifier » ; « Arcane Background (…) » est vérifié.

@@ -89,6 +89,24 @@ describe('Foundry import', () => {
     await rm(other, { recursive: true, force: true });
   });
 
+  it('reads the cost of the ancestral abilities from the rules journal', async () => {
+    const other = await createFoundry();
+    await writeModule(
+      other,
+      'swade-fantasy-companion',
+      'Fantasy',
+      [{ _id: 'abc123', name: 'Thick Hide', type: 'ability', system: {} }],
+      {},
+      ['<h2>Positive Ancestral Abilities</h2><table><tr><td>2</td><td><strong>Thick Hide (3):</strong> Text.</td></tr></table>'],
+    );
+    await api().post('/api/foundry/import').send({ path: other, sources: ['fantasy'] }).expect(200);
+    const universe = (await api().post('/api/universes').send({ name: 'Costs', companions: ['fantasy'] })).body.id;
+
+    const { body } = await api().get(`/api/universes/${universe}/catalogue`).expect(200);
+
+    expect(body.abilities).toEqual([expect.objectContaining({ name: 'Thick Hide', data: expect.objectContaining({ values: [2], max: 3 }) })]);
+  });
+
   it('refuses a source whose module is not installed', async () => {
     const { body } = await api().post('/api/foundry/import').send({ path: foundry, sources: ['fantasy'] }).expect(400);
 

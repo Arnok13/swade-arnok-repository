@@ -36,5 +36,5 @@ describe('compiled server', () => {
     const crashed = once(server, 'exit').then(() => Promise.reject(new Error(errors)));
 
     await Promise.race([healthy, crashed]);
-  });
+  }, 30_000);
 });

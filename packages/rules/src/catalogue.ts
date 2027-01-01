@@ -48,6 +48,8 @@ export interface VersionChoice {
 
 export interface Catalogue {
   elements: CatalogueElement[];
+  /** Capacités accordées par les ascendances, non proposées au choix. */
+  abilities: StoredElement[];
   /** Sources attendues par l'univers mais pas encore importées. */
   missingSources: GameElement['source'][];
 }
@@ -158,11 +160,31 @@ const DATA: Record<CatalogueKind, (data: Raw, codes: Set<string>) => Raw> = {
     return { rank, pp };
   },
   ancestry: (data, codes) => {
-    const grants = list(data['grants']).map((grant) => ({ name: text(record(grant)['name']) }));
-    check(grants.every((grant) => grant.name), codes);
+    const grants = list(data['grants']).map((grant) => ancestryGrant(record(grant), codes));
     return { grants };
   },
 };
+
+/** Capacité d'une ascendance composée : son coût, et le choix qu'elle porte. */
+function ancestryGrant({ name, cost, uuid, bonuses }: Raw, codes: Set<string>): Raw {
+  const chosen = list(bonuses).map(record);
+  check(
+    !!text(name) &&
+      (cost === undefined || (Number.isInteger(cost) && Math.abs(cost as number) <= 20)) &&
+      chosen.every(
+        ({ trait, key, steps }) =>
+          (trait === 'attribute' ? oneOf(ATTRIBUTES, key) : trait === 'skill' && !!text(key)) &&
+          (steps === 1 || steps === 2),
+      ),
+    codes,
+  );
+  return {
+    name: text(name),
+    ...(cost !== undefined && { cost }),
+    ...(text(uuid) && { uuid: text(uuid) }),
+    ...(chosen.length && { bonuses: chosen.map(({ trait, key, steps }) => ({ trait, key, steps })) }),
+  };
+}
 
 function requirement({ type, selector, value, label }: Raw, codes: Set<string>): Requirement {
   const target = text(selector);

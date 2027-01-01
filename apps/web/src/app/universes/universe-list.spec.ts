@@ -50,6 +50,13 @@ describe('UniverseList', () => {
     expect(card.querySelector('mat-chip')?.textContent).toContain('Fantasy');
   });
 
+  it('shows the logo of a universe instead of the theme icon', async () => {
+    const { page } = await render([{ ...ferremont, logo: 'data:image/png;base64,AAAA' }]);
+
+    expect(page.querySelector('mat-card img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(page.querySelector('mat-card-header mat-icon')).toBeNull();
+  });
+
   it('deletes a universe once confirmed', async () => {
     const { fixture, http, page } = await render([ferremont]);
 

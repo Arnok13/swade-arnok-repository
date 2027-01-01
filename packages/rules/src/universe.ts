@@ -31,10 +31,18 @@ export interface UniverseInput {
   theme: Theme;
   companions: Companion[];
   rules: UniverseRule[];
+  /** Total de points d'une ascendance composée ; 2 dans la règle de base. */
+  ancestryPoints?: number;
 }
+
+export const ANCESTRY_POINTS = 2;
 
 export interface Universe extends UniverseInput {
   id: string;
+  /** Hors de `UniverseInput` : modifier l'univers ne l'efface pas. */
+  logo?: string;
+  /** Adresse de l'image de fond, servie à part pour ne pas alourdir les listes. */
+  background?: string;
 }
 
 export type CreationBudget = Record<EffectTarget, number>;
@@ -72,6 +80,9 @@ export function parseUniverse(input: unknown): { universe?: UniverseInput; anoma
 
   const rules = list(input['rules'], codes).map((rule) => parseRule(rule, codes));
 
+  const ancestryPoints = (input['ancestryPoints'] ?? ANCESTRY_POINTS) as number;
+  if (!Number.isInteger(ancestryPoints) || ancestryPoints < -10 || ancestryPoints > 20) codes.add('universe.ancestry-points');
+
   if (codes.size > 0) {
     return { anomalies: [...codes].map(error) };
   }
@@ -83,6 +94,7 @@ export function parseUniverse(input: unknown): { universe?: UniverseInput; anoma
       theme: theme as Theme,
       companions: [...new Set(companions as Companion[])],
       rules,
+      ancestryPoints,
     },
     anomalies: [],
   };
@@ -126,3 +138,16 @@ function isOneOf<T extends string>(values: readonly T[], value: unknown): value 
 function error(code: string): Anomaly {
   return { code, severity: 'error' };
 }
+
+/** Logo propre à un univers : image matricielle en `data:`, le SVG pouvant porter du script. */
+const LOGO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const MAX_LOGO_LENGTH = 90_000;
+
+export const isLogo = (logo: unknown): logo is string =>
+  typeof logo === 'string' && logo.length <= MAX_LOGO_LENGTH && LOGO.test(logo);
+
+export const MAX_BACKGROUND_LENGTH = 1_500_000;
+
+/** Image de fond, mêmes formats que le logo. */
+export const isBackground = (image: unknown): image is string =>
+  typeof image === 'string' && image.length <= MAX_BACKGROUND_LENGTH && LOGO.test(image);

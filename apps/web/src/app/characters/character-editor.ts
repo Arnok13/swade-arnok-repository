@@ -1,0 +1,496 @@
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, input, type OnInit, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatStepperModule } from '@angular/material/stepper';
+import { RouterLink } from '@angular/router';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import {
+  type Anomaly,
+  anomalyId,
+  ATTRIBUTES,
+  type Attribute,
+  type CatalogueElement,
+  type CatalogueKind,
+  changeAncestry,
+  type Character,
+  type CharacterKind,
+  checkRequirements,
+  cleanDescription,
+  creationBudget,
+  type CreationContext,
+  DICE,
+  newCharacter,
+  parseCharacter,
+  RANKS,
+  rankOfAdvances,
+  rebase,
+  type StoredElement,
+  type Universe,
+  validateCharacter,
+} from '@swade-repo/rules';
+import { forkJoin, of } from 'rxjs';
+import { errorCodes } from '../core/error-codes';
+import { ThemeService } from '../core/themes';
+import { summaryText } from '../universes/element-summary';
+import { UniverseApi } from '../universes/universe-api';
+import { UniverseLogo } from '../universes/universe-logo';
+import { anomalyText } from './anomaly-text';
+import { CharacterApi } from './character-api';
+import { SpendConfirmer } from './spend-confirmer';
+import { StatusBadge } from './status-badge';
+
+type Severity = 'minor' | 'major';
+type Step = 'identity' | 'hindrances' | 'attributes' | 'skills' | 'edges' | 'powers' | 'abilities';
+
+/** Capacités que l'on peut attribuer : ascendance et capacités spéciales, dont les monstrueuses. */
+const GRANTABLE = /positive|negative|special abilit|ancestral/i;
+const abilityId = (ability: StoredElement) => (ability.foundryId ?? ability.id)!;
+
+const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const dieName = (die: number) => (die > 12 ? `d12+${die - 12}` : `d${die}`);
+
+@Component({
+  imports: [
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
+    MatSlideToggleModule,
+    MatStepperModule,
+    NgTemplateOutlet,
+    RouterLink,
+    StatusBadge,
+    TranslocoDirective,
+    UniverseLogo,
+  ],
+  templateUrl: './character-editor.html',
+  styleUrl: './character-editor.scss',
+})
+export class CharacterEditor implements OnInit {
+  readonly id = input.required<string>();
+  /** Absent à la création. */
+  readonly characterId = input<string>();
+  /** Nature d'un nouveau personnage. */
+  readonly kind = input<string>();
+
+  private readonly api = inject(CharacterApi);
+  private readonly universes = inject(UniverseApi);
+  private readonly themes = inject(ThemeService);
+  private readonly location = inject(Location);
+  private readonly transloco = inject(TranslocoService);
+  private readonly spending = inject(SpendConfirmer);
+
+  protected readonly attributeNames = ATTRIBUTES;
+  protected readonly spendings = ['attributes', 'edges', 'skills', 'funds'] as const;
+  protected readonly sheetLines = ['skills', 'hindrances', 'edges', 'powers', 'abilities'] as const;
+  protected readonly ranks = RANKS;
+  protected readonly dieName = dieName;
+  protected readonly abilityId = abilityId;
+  protected readonly clean = cleanDescription;
+
+  protected readonly universe = signal<Universe | undefined>(undefined);
+  private readonly context = signal<CreationContext | undefined>(undefined);
+  protected readonly character = signal<Character | undefined>(undefined);
+  protected readonly errors = signal<string[]>([]);
+  protected readonly dirty = signal(false);
+  protected readonly saving = signal(false);
+  private savedId?: string;
+
+  protected readonly result = computed(() => {
+    const character = this.character();
+    const context = this.context();
+    return character && context ? validateCharacter(character, context) : undefined;
+  });
+  /** Maximums, relevés de ce que les points de Handicaps paient réellement. */
+  protected readonly budgets = computed(() => {
+    const points = this.result()?.points;
+    if (!points) return undefined;
+    const covered = points.hindrances.spent <= points.hindrances.gained;
+    const { uses } = points.hindrances;
+    const line = (spent: number, budget: number, extra: number) => ({
+      spent,
+      max: budget + (covered ? extra : 0),
+      extra: covered ? extra : 0,
+      over: !covered && extra > 0,
+    });
+    return {
+      attributes: line(points.attributes.spent, points.attributes.budget, uses.attributes / 2),
+      skills: line(points.skills.spent, points.skills.budget, uses.skills),
+      edges: line(points.edges.chosen, points.edges.free, uses.edges / 2),
+    };
+  });
+  protected readonly budgetNames = ['attributes', 'skills', 'edges'] as const;
+  protected readonly isPlayer = computed(() => this.character()?.kind === 'pc');
+  private readonly elements = computed(
+    () => new Map((this.context()?.catalogue ?? []).map((element) => [element.ref, element])),
+  );
+  protected readonly names = computed(
+    () => new Map((this.context()?.catalogue ?? []).map((element) => [element.ref, element.name])),
+  );
+
+  protected readonly search = signal<Partial<Record<Step, string>>>({});
+  /** `undefined` : les PJ ne voient d'abord que ce qu'ils peuvent prendre. */
+  private readonly eligible = signal<boolean | undefined>(undefined);
+  protected readonly eligibleOnly = computed(() => this.eligible() ?? this.isPlayer());
+  protected readonly opened = signal<string | undefined>(undefined);
+
+  protected readonly ancestries = computed(() => this.pickable('ancestry', 'identity', [this.character()?.ancestry ?? '']));
+  /** Tout ce qu'apporte l'ascendance, qu'il y ait un effet à la création ou non. */
+  protected readonly ancestryAbilities = computed(() => {
+    const element = this.elements().get(this.character()?.ancestry ?? '');
+    return ((element?.data['grants'] ?? []) as { name: string }[]).map(({ name }) => name);
+  });
+  protected readonly startingDice = computed(() => {
+    const result = this.result();
+    if (!result) return [];
+    return [
+      ...ATTRIBUTES.filter((attribute) => result.traits.attributes[attribute]).map((attribute) => ({
+        key: `attributes.${attribute}`,
+        name: '',
+        die: dieName(result.starts.attributes[attribute]),
+      })),
+      ...Object.keys(result.traits.skills).flatMap((ref) =>
+        result.starts.skills[ref] ? [{ key: '', name: this.nameOf(ref), die: dieName(result.starts.skills[ref]) }] : [],
+      ),
+    ];
+  });
+  protected readonly hindrances = computed(() =>
+    this.pickable('hindrance', 'hindrances', this.character()?.hindrances.map(({ ref }) => ref) ?? []).filter(
+      (element) => !this.result()?.traits.hindrances.includes(element.ref) || this.severityOf(element.ref),
+    ),
+  );
+  protected readonly skills = computed(() =>
+    this.pickable('skill', 'skills', this.character()?.skills.map(({ ref }) => ref) ?? []).sort(
+      (first, second) =>
+        ATTRIBUTES.indexOf(first.data['attribute'] as Attribute) - ATTRIBUTES.indexOf(second.data['attribute'] as Attribute),
+    ),
+  );
+  protected readonly edges = computed(() => {
+    const chosen = this.character()?.edges ?? [];
+    const granted = this.result()?.traits.edges ?? [];
+    const found = this.pickable('edge', 'edges', chosen).filter(
+      (element) => chosen.includes(element.ref) || !this.eligibleOnly() || this.meets(element),
+    );
+    // Les Atouts choisis restent en tête ; ceux de l'ascendance ne se choisissent pas.
+    return found
+      .filter((element) => !granted.includes(element.ref))
+      .sort((first, second) => Number(chosen.includes(second.ref)) - Number(chosen.includes(first.ref)));
+  });
+  protected readonly powers = computed(() => {
+    const result = this.result();
+    if (!result) return [];
+    const held = result.powers.all;
+    const { available } = result.powers;
+    const rank = this.character()!.rank;
+    return this.pickable('power', 'powers', held)
+      .filter(
+        (element) =>
+          held.includes(element.ref) ||
+          ((!available || element.source === 'universe' || available.includes(element.ref)) &&
+            (!this.eligibleOnly() || RANKS.indexOf(element.data['rank'] as (typeof RANKS)[number]) <= rank)),
+      )
+      .sort((first, second) => Number(held.includes(second.ref)) - Number(held.includes(first.ref)));
+  });
+  protected readonly hasArcane = computed(() => {
+    const result = this.result();
+    return !!result && result.holdings.edges.some((ref) => this.elements().get(ref)?.data['isArcaneBackground']);
+  });
+
+  /** Capacités de l'ascendance, avec leur description quand elle est connue. */
+  protected readonly ancestryDetails = computed(() => {
+    const element = this.elements().get(this.character()?.ancestry ?? '');
+    const context = this.context();
+    if (!element || !context) return [];
+    const known = [...context.abilities, ...context.catalogue];
+    return ((element.data['grants'] ?? []) as { name: string; uuid?: string }[]).map(({ name, uuid }, index) => {
+      const found = uuid ? known.find((item) => item.foundryId === uuid.split('.').at(-1)) : undefined;
+      return { ref: `grant-${index}`, name, description: found?.description ?? '', source: found?.source ?? element.source };
+    });
+  });
+  protected readonly abilities = computed(() => {
+    const chosen = this.character()?.abilities ?? [];
+    const search = fold(this.search().abilities ?? '');
+    const all = this.context()?.abilities ?? [];
+    // Une seule version par nom, celle déjà prise de préférence.
+    const byName = new Map<string, StoredElement>();
+    for (const ability of all) {
+      if (!GRANTABLE.test(String(ability.data['category'] ?? ''))) continue;
+      const known = byName.get(ability.name);
+      if (!known || !chosen.includes(abilityId(known))) byName.set(ability.name, ability);
+    }
+    return [...byName.values()]
+      .filter((ability) => fold(ability.name).includes(search))
+      .sort(
+        (first, second) =>
+          Number(chosen.includes(abilityId(second))) - Number(chosen.includes(abilityId(first))) ||
+          first.name.localeCompare(second.name, 'fr'),
+      );
+  });
+  /** Récapitulatif de la fiche. */
+  protected readonly sheet = computed(() => {
+    const character = this.character();
+    const result = this.result();
+    if (!character || !result) return undefined;
+    const names = (refs: string[]) => refs.map((ref) => this.nameOf(ref)).join(', ');
+    const dice = { ...result.starts.skills, ...Object.fromEntries(character.skills.map(({ ref, die }) => [ref, die])) };
+    const all = this.context()?.abilities ?? [];
+    return {
+      skills: Object.entries(dice)
+        .map(([ref, die]) => `${this.nameOf(ref)} ${dieName(die)}`)
+        .sort((first, second) => first.localeCompare(second, 'fr'))
+        .join(', '),
+      hindrances: names([...result.traits.hindrances, ...character.hindrances.map(({ ref }) => ref)]),
+      edges: names([...result.traits.edges, ...character.edges]),
+      powers: names(result.powers.all),
+      abilities: [
+        ...this.ancestryAbilities(),
+        ...character.abilities.map((id) => all.find((ability) => abilityId(ability) === id)?.name ?? id),
+      ].join(', '),
+    };
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.themes.reset());
+  }
+
+  ngOnInit(): void {
+    const universeId = this.id();
+    const characterId = (this.savedId = this.characterId());
+    forkJoin({
+      universe: this.universes.get(universeId),
+      catalogue: this.api.catalogue(universeId),
+      saved: characterId ? this.api.get(universeId, characterId) : of(undefined),
+    }).subscribe({
+      next: ({ universe, catalogue, saved }) => {
+        this.universe.set(universe);
+        this.themes.apply(universe.theme);
+        this.themes.background(universe.background);
+        this.context.set({
+          budget: creationBudget(universe.rules),
+          catalogue: catalogue.elements,
+          abilities: catalogue.abilities,
+        });
+        const kind: CharacterKind = this.kind() === 'npc' ? 'npc' : 'pc';
+        this.character.set(saved ? parseCharacter(saved).character : newCharacter(kind, ''));
+      },
+      error: (error: HttpErrorResponse) => this.errors.set(errorCodes(error)),
+    });
+  }
+
+  /** Demande confirmation avant de perdre des saisies. */
+  canLeave(): boolean {
+    return !this.dirty() || window.confirm(this.transloco.translate('editor.leave'));
+  }
+
+  protected save(): void {
+    const { character, anomalies } = parseCharacter(this.character());
+    this.errors.set(anomalies.map(({ code }) => code));
+    if (!character) return;
+
+    this.saving.set(true);
+    this.api.save(this.id(), character, this.savedId).subscribe({
+      next: (saved) => {
+        this.saving.set(false);
+        this.dirty.set(false);
+        if (!this.savedId) {
+          this.savedId = saved.id;
+          this.location.replaceState(`/universes/${this.id()}/characters/${saved.id}`);
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.errors.set(errorCodes(error));
+      },
+    });
+  }
+
+  protected change(changes: Partial<Character>): void {
+    this.character.update((character) => character && { ...character, ...changes });
+    this.dirty.set(true);
+  }
+
+  protected setSearch(step: Step, value: string): void {
+    this.search.update((search) => ({ ...search, [step]: value }));
+  }
+
+  protected setEligibleOnly(value: boolean): void {
+    this.eligible.set(value);
+  }
+
+  protected toggleDescription(ref: string): void {
+    this.opened.update((opened) => (opened === ref ? undefined : ref));
+  }
+
+  protected summary(element: CatalogueElement, t: (key: string) => string): string {
+    return summaryText(element, this.names(), t);
+  }
+
+  protected text(anomaly: Anomaly, t: (key: string, params?: Record<string, unknown>) => string): string {
+    return anomalyText(anomaly, this.names(), t);
+  }
+
+  /** Nom d'un élément, même disparu du catalogue. */
+  protected nameOf(ref: string): string {
+    return this.names().get(ref) ?? ref;
+  }
+
+  protected pickAncestry(ref: string): void {
+    this.character.set(changeAncestry(this.character()!, ref, this.context()!));
+    this.dirty.set(true);
+  }
+
+  protected pickHeritage(heritage: 'edge' | 'agility'): void {
+    const character = this.character()!;
+    this.character.set(rebase(character, { ...character, heritage }, this.context()!));
+    this.dirty.set(true);
+  }
+
+  protected severityOf(ref: string): Severity | undefined {
+    return this.character()!.hindrances.find((hindrance) => hindrance.ref === ref)?.severity;
+  }
+
+  /** Un chevron pour Mineur, deux pour Majeur : lisible même sans la couleur. */
+  protected readonly severityIcons: Record<Severity, string> = {
+    minor: 'keyboard_arrow_up',
+    major: 'keyboard_double_arrow_up',
+  };
+
+  protected severities(element: CatalogueElement): Severity[] {
+    const severity = element.data['severity'];
+    return severity === 'either' ? ['minor', 'major'] : [severity as Severity];
+  }
+
+  protected setHindrance(ref: string, severity?: Severity): void {
+    const others = this.character()!.hindrances.filter((hindrance) => hindrance.ref !== ref);
+    this.change({ hindrances: severity ? [...others, { ref, severity }] : others });
+  }
+
+  protected canStepAttribute(attribute: Attribute, delta: number): boolean {
+    const start = this.isPlayer() ? DICE.indexOf(this.result()!.starts.attributes[attribute] as (typeof DICE)[number]) : 0;
+    const max = this.isPlayer() ? DICE.indexOf(12) + start : DICE.length - 1;
+    const next = DICE.indexOf(this.character()!.attributes[attribute] as (typeof DICE)[number]) + delta;
+    return next >= Math.min(start, max) && next <= max;
+  }
+
+  protected stepAttribute(attribute: Attribute, delta: number): void {
+    const { attributes } = this.character()!;
+    const index = DICE.indexOf(attributes[attribute] as (typeof DICE)[number]) + delta;
+    const what = `${this.transloco.translate(`attributes.${attribute}`)} ${dieName(DICE[index]!)}`;
+    void this.spend({ attributes: { ...attributes, [attribute]: DICE[index]! } }, what);
+  }
+
+  protected skillDie(ref: string): number | undefined {
+    return this.character()!.skills.find((skill) => skill.ref === ref)?.die ?? this.result()!.starts.skills[ref];
+  }
+
+  /** Position du dé d'une compétence ; -1 : non entraînée. */
+  private skillStep(ref: string): number {
+    return DICE.indexOf(this.skillDie(ref) as (typeof DICE)[number]);
+  }
+
+  private skillStart(ref: string): number {
+    return DICE.indexOf(this.result()!.starts.skills[ref] as (typeof DICE)[number]);
+  }
+
+  protected canStepSkill(ref: string, delta: number): boolean {
+    const next = this.skillStep(ref) + delta;
+    const bonus = Math.max(0, this.result()!.traits.skills[ref] ? this.skillStart(ref) : 0);
+    const max = this.isPlayer() ? DICE.indexOf(12) + bonus : DICE.length - 1;
+    return next >= this.skillStart(ref) && next <= max;
+  }
+
+  protected stepSkill(ref: string, delta: number): void {
+    const next = this.skillStep(ref) + delta;
+    const { skills } = this.character()!;
+    const bought = next > this.skillStart(ref) ? { ref, die: DICE[next]! } : undefined;
+    const known = skills.some((skill) => skill.ref === ref);
+    const changes = {
+      skills: known
+        ? skills.flatMap((skill) => (skill.ref === ref ? (bought ?? []) : skill))
+        : [...skills, ...(bought ? [bought] : [])],
+    };
+    void this.spend(changes, `${this.nameOf(ref)} ${bought ? dieName(bought.die) : ''}`.trim());
+  }
+
+  protected meets(edge: CatalogueElement): boolean {
+    const holdings = this.result()!.holdings;
+    return checkRequirements(edge, holdings, this.elements(), this.isPlayer()).every(({ severity }) => severity !== 'error');
+  }
+
+  /** Prérequis en texte libre : l'Atout reste proposé, signalé à vérifier. */
+  protected toCheck(edge: CatalogueElement): boolean {
+    const found = checkRequirements(edge, this.result()!.holdings, this.elements(), this.isPlayer());
+    return found.some(({ code }) => code === 'requirement.manual') && found.every(({ severity }) => severity !== 'error');
+  }
+
+  protected toggle(list: 'edges' | 'powers', ref: string): void {
+    const current = this.character()![list];
+    const next = current.includes(ref) ? current.filter((other) => other !== ref) : [...current, ref];
+    void this.spend({ [list]: next }, this.nameOf(ref));
+  }
+
+  protected setAdvances(value: string): void {
+    const advances = Math.max(0, Math.min(100, Math.trunc(Number(value) || 0)));
+    this.change({ advances, rank: rankOfAdvances(advances) });
+  }
+
+  /** Une capacité peut changer les dés de départ : les points achetés sont conservés. */
+  protected toggleAbility(id: string): void {
+    const character = this.character()!;
+    const abilities = character.abilities.includes(id)
+      ? character.abilities.filter((other) => other !== id)
+      : [...character.abilities, id];
+    this.character.set(rebase(character, { ...character, abilities }, this.context()!));
+    this.dirty.set(true);
+  }
+
+  protected stepFunds(delta: number): void {
+    void this.spend(
+      { extraFunds: this.character()!.extraFunds + delta },
+      this.transloco.translate('editor.extraFunds'),
+    );
+  }
+
+  /** Applique un changement ; s'il coûte des points de Handicaps, après accord. */
+  private async spend(changes: Partial<Character>, what: string): Promise<void> {
+    const character = this.character()!;
+    const before = this.result()!.points.hindrances;
+    const after = validateCharacter({ ...character, ...changes }, this.context()!).points.hindrances;
+    const points = after.spent - before.spent;
+    if (this.isPlayer() && points > 0) {
+      const key = after.spent > after.gained ? 'spend.short' : 'spend.confirm';
+      const remaining = Math.max(0, after.gained - before.spent);
+      if (!(await this.spending.confirm(this.transloco.translate(key, { points, what, remaining })))) return;
+    }
+    this.change(changes);
+  }
+
+  protected waive(anomaly: Anomaly): void {
+    const id = anomalyId(anomaly);
+    const { waivers } = this.character()!;
+    this.change({ waivers: waivers.includes(id) ? waivers.filter((other) => other !== id) : [...waivers, id] });
+  }
+
+  /** Éléments proposés : ceux que l'univers autorise, et ceux déjà pris, pour pouvoir les retirer. */
+  private pickable(kind: CatalogueKind, step: Step, chosen: readonly string[]): CatalogueElement[] {
+    const search = fold(this.search()[step] ?? '');
+    return (this.context()?.catalogue ?? []).filter(
+      (element, index, all) =>
+        element.kind === kind &&
+        (!element.banned || chosen.includes(element.ref)) &&
+        fold(element.name).includes(search) &&
+        all.findIndex((other) => other.ref === element.ref) === index,
+    );
+  }
+}

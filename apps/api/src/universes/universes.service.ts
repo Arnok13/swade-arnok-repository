@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { parseUniverse, type Universe, type UniverseInput } from '@swade-repo/rules';
+import { isBackground, isLogo, parseUniverse, type Universe, type UniverseInput } from '@swade-repo/rules';
 import mongoose, { type Model } from 'mongoose';
+import { CHARACTER_MODEL, type CharacterRecord } from '../characters/character.schema.js';
 import { ELEMENT_MODEL, type ElementRecord } from '../foundry/content.schema.js';
 import { NAME_COLLATION, UNIVERSE_MODEL, type UniverseDocument, type UniverseRecord } from './universe.schema.js';
 
@@ -12,6 +13,7 @@ export class UniversesService implements OnModuleInit {
   constructor(
     @InjectModel(UNIVERSE_MODEL) private readonly universes: Model<UniverseRecord>,
     @InjectModel(ELEMENT_MODEL) private readonly elements: Model<ElementRecord>,
+    @InjectModel(CHARACTER_MODEL) private readonly characters: Model<CharacterRecord>,
   ) {}
 
   /** L'index d'unicité doit exister avant la première écriture. */
@@ -42,9 +44,36 @@ export class UniversesService implements OnModuleInit {
     return toUniverse(found(document));
   }
 
+  async setLogo(id: string, logo: unknown): Promise<void> {
+    if (logo !== null && !isLogo(logo)) {
+      throw new BadRequestException({ anomalies: [{ code: 'universe.logo.invalid', severity: 'error' }] });
+    }
+    const change = logo === null ? { $unset: { logo: 1 } } : { logo };
+    found(await this.universes.findByIdAndUpdate(checked(id), change));
+  }
+
+  async setBackground(id: string, image: unknown): Promise<void> {
+    if (image !== null && !isBackground(image)) {
+      throw new BadRequestException({ anomalies: [{ code: 'universe.background.invalid', severity: 'error' }] });
+    }
+    const change =
+      image === null
+        ? { $unset: { background: 1, backgroundVersion: 1 } }
+        : { background: image, backgroundVersion: Date.now() };
+    found(await this.universes.findByIdAndUpdate(checked(id), change));
+  }
+
+  async background(id: string): Promise<{ type: string; bytes: Buffer }> {
+    const document = found(await this.universes.findById(checked(id)).select('+background'));
+    const parts = /^data:([^;]+);base64,(.+)$/.exec(document.background ?? '');
+    if (!parts) throw new NotFoundException();
+    return { type: parts[1]!, bytes: Buffer.from(parts[2]!, 'base64') };
+  }
+
   async remove(id: string): Promise<void> {
     found(await this.universes.findByIdAndDelete(checked(id)));
     await this.elements.deleteMany({ universeId: id });
+    await this.characters.deleteMany({ universeId: id });
   }
 }
 
@@ -76,6 +105,9 @@ async function unique<T>(write: () => Promise<T>): Promise<T> {
 }
 
 function toUniverse(document: UniverseDocument): Universe {
-  const { name, description, theme, companions, rules } = document.toObject();
-  return { id: document.id as string, name, description, theme, companions, rules };
+  const { name, description, theme, companions, rules, logo, backgroundVersion, ancestryPoints = 2 } = document.toObject();
+  const id = document.id as string;
+  // Le numéro de version force le navigateur à recharger une image remplacée.
+  const background = backgroundVersion && `/api/universes/${id}/background?v=${backgroundVersion}`;
+  return { id, name, description, theme, companions, rules, ancestryPoints, ...(logo && { logo }), ...(background && { background }) };
 }

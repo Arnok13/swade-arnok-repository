@@ -20,16 +20,14 @@ import {
   type CatalogueElement,
   type CatalogueKind,
   cleanDescription,
-  elementRef,
-  RANKS,
   SOURCES,
-  type Requirement,
   type Universe,
 } from '@swade-repo/rules';
 import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
 import { ConfirmDelete } from './confirm-delete';
 import { ElementDialog, type ElementDialogData } from './element-dialog';
+import { summaryText } from './element-summary';
 import { compareFacet, type Facet, facetLabel, FACETS, facetValue } from './facets';
 import { UniverseApi } from './universe-api';
 
@@ -147,6 +145,7 @@ export class CataloguePage implements OnInit {
       next: (universe) => {
         this.universe.set(universe);
         this.themes.apply(universe.theme);
+        this.themes.background(universe.background);
       },
       error: (error: HttpErrorResponse) => this.fail(error),
     });
@@ -154,10 +153,7 @@ export class CataloguePage implements OnInit {
   }
 
   protected summaryText(element: CatalogueElement, t: (key: string) => string): string {
-    const summary = this.summary(element)
-      .map(({ key, text }) => [key && t(key), text].filter(Boolean).join(' '))
-      .join(', ');
-    return element.kind === 'edge' ? [element.data['category'], summary].filter(Boolean).join(' · ') : summary;
+    return summaryText(element, this.names(), t);
   }
 
   protected selectKind(kind: CatalogueKind): void {
@@ -191,17 +187,6 @@ export class CataloguePage implements OnInit {
   protected facetValueName(facet: Facet, value: string, t: (key: string) => string): string {
     const { key, text } = facetLabel(facet, value);
     return key ? t(key) : text!;
-  }
-
-  /** Parties d'un résumé : clé de traduction, ou texte déjà lisible. */
-  private summary({ kind, data }: CatalogueElement): { key?: string; text?: string }[] {
-    if (kind === 'hindrance') return [{ key: `severities.${data['severity']}` }];
-    if (kind === 'skill') return [{ key: `attributes.${data['attribute']}` }];
-    if (kind === 'power') return [{ key: `ranks.${data['rank']}` }, { text: `${data['pp']} PP` }];
-    if (kind === 'ancestry') {
-      return ((data['grants'] ?? []) as { name: string }[]).map(({ name }) => ({ text: name }));
-    }
-    return ((data['requirements'] ?? []) as Requirement[]).map((requirement) => this.requirement(requirement));
   }
 
   /** Signale qu'un élément existe sous plusieurs versions, et laquelle est écartée. */
@@ -248,6 +233,13 @@ export class CataloguePage implements OnInit {
       element,
       skills: targets('skill'),
       edges: targets('edge'),
+      ancestry: {
+        abilities: this.catalogue()?.abilities ?? [],
+        hindrances: targets('hindrance'),
+        edges: targets('edge'),
+        skills: targets('skill'),
+        target: this.universe()?.ancestryPoints ?? 2,
+      },
     };
     this.dialog
       .open(ElementDialog, { data, width: '40rem' })
@@ -273,14 +265,6 @@ export class CataloguePage implements OnInit {
           error: (error: HttpErrorResponse) => this.fail(error),
         });
       });
-  }
-
-  private requirement({ type, selector = '', value = 0, label }: Requirement): { key?: string; text?: string } {
-    if (type === 'rank') return { key: `ranks.${RANKS[value]}` };
-    if (type === 'attribute') return { key: `attributes.${selector}`, text: `d${value}+` };
-    if (type === 'skill') return { text: `${this.names().get(elementRef('skill', selector)) ?? selector} d${value}+` };
-    if (type === 'edge') return { text: this.names().get(elementRef('edge', selector)) ?? selector };
-    return { text: label ?? '' };
   }
 
   private setBanned(ref: string, banned: boolean): void {

@@ -37,7 +37,7 @@ describe('universe catalogue', () => {
   const importCore = () => api().post('/api/foundry/import').send({ path: foundry, sources: ['core'] }).expect(200);
 
   it('says which sources are not imported yet', async () => {
-    expect(await catalogue()).toEqual({ elements: [], missingSources: ['core', 'scifi'] });
+    expect(await catalogue()).toEqual({ elements: [], abilities: [], missingSources: ['core', 'scifi'] });
   });
 
   it('lists the imported elements', async () => {
@@ -100,7 +100,7 @@ describe('universe catalogue', () => {
   });
 
   it('refuses an own element which only differs from another by its writing', async () => {
-    const elf = { kind: 'ancestry', name: 'Sky Elf', data: { grants: [] } };
+    const elf = { kind: 'ancestry', name: 'Sky Elf', data: { grants: [{ name: 'Wings', cost: 2 }] } };
     const { body: created } = await api().post(url('/elements')).send(elf).expect(201);
 
     await api().post(url('/elements')).send({ ...elf, name: 'Sky Elves' }).expect(409);

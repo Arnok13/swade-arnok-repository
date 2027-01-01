@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectModel } from '@nestjs/mongoose';
 import {
   type Catalogue,
+  creationBudget,
+  type CreationContext,
   elementRef,
   isElementRef,
   normalizeRef,
@@ -27,13 +29,25 @@ export class CatalogueService {
     const wanted = SOURCES.filter((source) => source === 'core' || (companions as string[]).includes(source));
     const imported = await this.sources.distinct('source');
     const documents = await this.elements
-      .find({ $or: [{ source: { $in: wanted }, kind: { $ne: 'ability' } }, { universeId }] })
+      .find({ $or: [{ source: { $in: wanted } }, { universeId }] })
       .lean();
+    const elements = documents.map(toElement);
 
     return {
-      elements: resolveCatalogue(documents.map(toElement), { companions, banned, versions }),
+      elements: resolveCatalogue(elements, { companions, banned, versions }),
+      abilities: elements.filter((element) => element.kind === 'ability'),
       missingSources: wanted.filter((source) => !imported.includes(source)),
     };
+  }
+
+  async creationContext(universeId: string): Promise<CreationContext> {
+    const { rules } = await this.universe(universeId);
+    const { elements, abilities } = await this.catalogue(universeId);
+    return { budget: creationBudget(rules), catalogue: elements, abilities };
+  }
+
+  async assertUniverse(universeId: string): Promise<void> {
+    await this.universe(universeId);
   }
 
   async ban(universeId: string, ref: unknown, banned: unknown): Promise<void> {
@@ -54,8 +68,9 @@ export class CatalogueService {
   }
 
   async create(universeId: string, body: unknown): Promise<StoredElement> {
-    await this.universe(universeId);
+    const { ancestryPoints } = await this.universe(universeId);
     const element = parsed(body);
+    checkPoints(element, ancestryPoints);
     await this.assertFree(universeId, element.kind, element.key);
     return toElement(await this.elements.create({ ...element, source: 'universe', universeId }));
   }
@@ -64,6 +79,7 @@ export class CatalogueService {
   async update(universeId: string, id: string, body: unknown): Promise<StoredElement> {
     const current = await this.own(universeId, id);
     const { key: _key, kind: _kind, ...changes } = parsed({ ...(body as object), kind: current.kind });
+    checkPoints({ kind: current.kind, data: changes.data }, (await this.universe(universeId)).ancestryPoints);
     const updated = await this.elements.findByIdAndUpdate(id, changes, { returnDocument: 'after' }).lean();
     return toElement(updated!);
   }
@@ -77,8 +93,8 @@ export class CatalogueService {
     const universe = mongoose.isValidObjectId(id) ? await this.universes.findById(id).lean() : null;
     if (!universe) throw new NotFoundException();
     // Les univers anciens n'ont pas ces listes, et `lean()` n'applique pas de valeur par défaut.
-    const { companions = [], banned = [], versions = [] } = universe;
-    return { companions, banned, versions };
+    const { companions = [], banned = [], versions = [], rules = [], ancestryPoints = 2 } = universe;
+    return { companions, banned, versions, rules, ancestryPoints };
   }
 
   private async own(universeId: string, id: string) {
@@ -93,6 +109,13 @@ export class CatalogueService {
       throw new ConflictException({ anomalies: [{ code: 'element.name.taken', severity: 'error' }] });
     }
   }
+}
+
+/** Une ascendance composée doit totaliser exactement ce que prévoit l'univers. */
+function checkPoints({ kind, data }: { kind: string; data: Record<string, unknown> }, expected: number): void {
+  if (kind !== 'ancestry') return;
+  const total = ((data['grants'] ?? []) as { cost?: number }[]).reduce((sum, { cost = 0 }) => sum + cost, 0);
+  if (total !== expected) reject([{ code: 'element.ancestry.points', severity: 'error' }]);
 }
 
 const INVALID = { code: 'element.invalid', severity: 'error' };

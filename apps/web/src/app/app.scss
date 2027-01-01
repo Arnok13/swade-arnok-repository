@@ -30,4 +30,12 @@
 .content {
   box-sizing: border-box;
   padding: 1.5rem;
+  // Un voile de la couleur du thème garde le texte lisible sur l'image de fond de l'univers.
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--mat-sys-surface) 78%, transparent),
+      color-mix(in srgb, var(--mat-sys-surface) 78%, transparent)
+    ),
+    var(--universe-background, none) center / cover,
+    var(--mat-sys-surface);
 }

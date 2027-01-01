@@ -8,7 +8,12 @@ import { TranslocoDirective } from '@jsverse/transloco';
   template: `
     <ng-container *transloco="let t">
       <h2 mat-dialog-title>{{ t(data.title) }}</h2>
-      <mat-dialog-content>{{ t('universes.deleteMessage', { name: data.name }) }}</mat-dialog-content>
+      <mat-dialog-content>
+        <p>{{ t('universes.deleteMessage', { name: data.name }) }}</p>
+        @if (data.warning) {
+          <p>{{ t(data.warning) }}</p>
+        }
+      </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button matButton type="button" mat-dialog-close>{{ t('common.cancel') }}</button>
         <button matButton="filled" type="button" data-action="confirm" [mat-dialog-close]="true">
@@ -19,6 +24,6 @@ import { TranslocoDirective } from '@jsverse/transloco';
   `,
 })
 export class ConfirmDelete {
-  /** `title` est une clé de traduction. */
-  protected readonly data = inject<{ title: string; name: string }>(MAT_DIALOG_DATA);
+  /** `title` et `warning` sont des clés de traduction. */
+  protected readonly data = inject<{ title: string; name: string; warning?: string }>(MAT_DIALOG_DATA);
 }

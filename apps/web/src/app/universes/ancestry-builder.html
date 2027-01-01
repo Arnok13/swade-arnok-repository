@@ -1,0 +1,79 @@
+<ng-container *transloco="let t">
+  <p class="total" data-field="total" [class.wrong]="total() !== sources().target">
+    <strong>{{ t('builder.total') }}</strong> {{ total() }} / {{ sources().target }}
+  </p>
+
+  @for (grant of grants(); track $index; let index = $index) {
+    <div class="grant">
+      <span class="name">{{ grant.name }}</span>
+      @if (needsAttribute(grant)) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ t('element.attribute') }}</mat-label>
+          <mat-select [value]="attributeOf(grant)" (valueChange)="setAttribute(index, $event)">
+            @for (attribute of attributes; track attribute) {
+              <mat-option [value]="attribute">{{ t('attributes.' + attribute) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (abilityOf(grant); as ability) {
+        @if (levels(ability).length > 1) {
+          <mat-form-field appearance="outline" class="level" subscriptSizing="dynamic">
+            <mat-label>{{ t('builder.level') }}</mat-label>
+            <mat-select [value]="grant.cost" (valueChange)="setLevel(index, $event)">
+              @for (level of levels(ability); track level) {
+                <mat-option [value]="level">{{ level }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      }
+      <span class="cost">{{ grant.cost ?? 0 }}</span>
+      <button matIconButton type="button" [attr.aria-label]="t('editor.remove')" (click)="remove(index)">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  }
+
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ t('builder.addAbility') }}</mat-label>
+    <mat-select #ability (selectionChange)="addAbility($event.value); ability.value = null">
+      @for (item of abilities(); track item.foundryId) {
+        <mat-option [value]="item.foundryId" [disabled]="!canAdd(item)">{{ item.name }} ({{ levels(item).join(' / ') }})</mat-option>
+      }
+    </mat-select>
+    @if (!abilities().length) {
+      <mat-hint>{{ t('builder.noCost') }}</mat-hint>
+    }
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ t('builder.addHindrance') }}</mat-label>
+    <mat-select #hindrance (selectionChange)="addHindrance($event.value[0], $event.value[1]); hindrance.value = null">
+      @for (item of sources().hindrances; track item.key) {
+        @if (item.data['severity'] !== 'major') {
+          <mat-option [value]="[item.key, 'minor']">{{ item.name }} — {{ t('severities.minor') }} (-1)</mat-option>
+        }
+        @if (item.data['severity'] !== 'minor') {
+          <mat-option [value]="[item.key, 'major']">{{ item.name }} — {{ t('severities.major') }} (-2)</mat-option>
+        }
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ t('builder.addEdge') }}</mat-label>
+    <mat-select #edge (selectionChange)="addEdge($event.value); edge.value = null">
+      @for (item of sources().edges; track item.key) {
+        <mat-option [value]="item.key">{{ item.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ t('builder.addSkill') }}</mat-label>
+    <mat-select #skill (selectionChange)="addSkill($event.value[0], $event.value[1]); skill.value = null">
+      @for (item of sources().skills; track item.key) {
+        <mat-option [value]="[item.key, 4]">{{ item.name }} d4</mat-option>
+        <mat-option [value]="[item.key, 6]">{{ item.name }} d6</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</ng-container>

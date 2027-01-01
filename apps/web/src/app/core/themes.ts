@@ -20,7 +20,14 @@ export class ThemeService {
     this.root.dataset['theme'] = theme;
   }
 
+  /** Image de fond de l'univers affiché ; voir `app.scss`. */
+  background(image?: string | null): void {
+    if (image) this.root.style.setProperty('--universe-background', `url("${image}")`);
+    else this.root.style.removeProperty('--universe-background');
+  }
+
   reset(): void {
     delete this.root.dataset['theme'];
+    this.background();
   }
 }

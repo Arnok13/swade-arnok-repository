@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideTranslocoTesting } from '../testing/transloco-testing';
+import { ImageReader } from './image-reader';
 import { UniverseForm } from './universe-form';
 
 describe('UniverseForm', () => {
@@ -50,6 +51,7 @@ describe('UniverseForm', () => {
       description: '',
       theme: 'horror',
       companions: [],
+      ancestryPoints: 2,
       rules: [{ name: 'Érudits', description: '', effects: [{ target: 'skillPoints', amount: 1 }] }],
     });
     request.flush({ id: '1', ...request.request.body });
@@ -86,6 +88,7 @@ describe('UniverseForm', () => {
       description: '',
       theme: 'horror',
       companions: ['scifi'],
+      ancestryPoints: 2,
       rules: [{ name: 'Malédiction', description: '', effects: [{ target: 'freeEdges', amount: 2 }] }],
     };
     http.expectOne({ method: 'GET', url: '/api/universes/7' }).flush(universe);
@@ -97,6 +100,48 @@ describe('UniverseForm', () => {
     const request = http.expectOne({ method: 'PUT', url: '/api/universes/7' });
     const { id: _id, ...input } = universe;
     expect(request.request.body).toEqual(input);
+  });
+
+  it('sends the chosen logo once the universe is saved', async () => {
+    const logo = 'data:image/webp;base64,AAAA';
+    vi.spyOn(TestBed.inject(ImageReader), 'logo').mockResolvedValue(logo);
+    const { fixture, http, navigate, page, type, click } = await render();
+
+    type('name', 'Orth');
+    const input = page.querySelector<HTMLInputElement>('input[data-image="logo"]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'logo.png')] });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(page.querySelector('app-universe-logo img')?.getAttribute('src')).toBe(logo);
+
+    await click('save');
+    http.expectOne({ method: 'POST', url: '/api/universes' }).flush({ id: '1' });
+    const request = http.expectOne({ method: 'PUT', url: '/api/universes/1/logo' });
+    expect(request.request.body).toEqual({ logo });
+    request.flush(null);
+    expect(navigate).toHaveBeenCalledWith(['/universes']);
+  });
+
+  it('previews the chosen background and sends it once the universe is saved', async () => {
+    const image = 'data:image/webp;base64,BBBB';
+    vi.spyOn(TestBed.inject(ImageReader), 'background').mockResolvedValue(image);
+    const { fixture, http, page, type, click } = await render();
+
+    type('name', 'Orth');
+    const input = page.querySelector<HTMLInputElement>('input[data-image="background"]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'map.jpg')] });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(document.documentElement.style.getPropertyValue('--universe-background')).toContain(image);
+
+    await click('save');
+    http.expectOne({ method: 'POST', url: '/api/universes' }).flush({ id: '1' });
+    const request = http.expectOne({ method: 'PUT', url: '/api/universes/1/background' });
+    expect(request.request.body).toEqual({ image });
+    request.flush(null);
+
+    fixture.destroy();
+    expect(document.documentElement.style.getPropertyValue('--universe-background')).toBe('');
   });
 
   it('never saves over a universe that could not be loaded', async () => {

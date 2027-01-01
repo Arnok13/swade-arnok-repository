@@ -9,12 +9,12 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Universe } from '@swade-repo/rules';
 import { errorCodes } from '../core/error-codes';
-import { THEME_ICONS } from '../core/themes';
 import { ConfirmDelete } from './confirm-delete';
 import { UniverseApi } from './universe-api';
+import { UniverseLogo } from './universe-logo';
 
 @Component({
-  imports: [MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, RouterLink, TranslocoDirective],
+  imports: [MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, RouterLink, TranslocoDirective, UniverseLogo],
   templateUrl: './universe-list.html',
   styleUrl: './universe-list.scss',
 })
@@ -22,7 +22,6 @@ export class UniverseList {
   private readonly api = inject(UniverseApi);
   private readonly dialog = inject(MatDialog);
 
-  protected readonly icons = THEME_ICONS;
   protected readonly universes = signal<Universe[] | undefined>(undefined);
   protected readonly errors = signal<string[]>([]);
 
@@ -35,7 +34,7 @@ export class UniverseList {
 
   protected remove({ id, name }: Universe): void {
     this.dialog
-      .open(ConfirmDelete, { data: { title: 'universes.deleteTitle', name } })
+      .open(ConfirmDelete, { data: { title: 'universes.deleteTitle', name, warning: 'universes.deleteWarning' } })
       .afterClosed()
       .subscribe((confirmed) => {
         if (!confirmed) return;

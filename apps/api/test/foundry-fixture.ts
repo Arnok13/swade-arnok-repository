@@ -21,13 +21,28 @@ export async function writeModule(
   title: string,
   items: ({ _id: string } & Record<string, unknown>)[],
   effects: Record<string, object[]> = {},
+  /** Contenu HTML de pages de journal. */
+  pages: string[] = [],
 ) {
   const directory = join(root, 'Data', 'modules', id);
   await mkdir(join(directory, 'packs'), { recursive: true });
   await writeFile(
     join(directory, 'module.json'),
-    JSON.stringify({ id, title, version: '1.2.3', packs: [{ name: 'items', type: 'Item', path: 'packs/items' }] }),
+    JSON.stringify({
+      id,
+      title,
+      version: '1.2.3',
+      packs: [
+        { name: 'items', type: 'Item', path: 'packs/items' },
+        ...(pages.length ? [{ name: 'rules', type: 'JournalEntry', path: 'packs/rules' }] : []),
+      ],
+    }),
   );
+  if (pages.length) {
+    const journal = new ClassicLevel<string, object>(join(directory, 'packs', 'rules'), { valueEncoding: 'json' });
+    for (const [index, content] of pages.entries()) await journal.put(`!journal.pages!j.${index}`, { text: { content } });
+    await journal.close();
+  }
   const db = new ClassicLevel<string, object>(join(directory, 'packs', 'items'), { valueEncoding: 'json' });
   for (const item of items) await db.put(`!items!${item._id}`, item);
   await db.put('!folders!f', { name: 'Folder' });

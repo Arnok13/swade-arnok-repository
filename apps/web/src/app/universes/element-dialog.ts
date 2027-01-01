@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -21,6 +21,7 @@ import {
   SEVERITIES,
 } from '@swade-repo/rules';
 import { errorCodes } from '../core/error-codes';
+import { AncestryBuilder, type BuilderSources, type Grant } from './ancestry-builder';
 
 export interface ElementDialogData {
   universeId: string;
@@ -29,6 +30,8 @@ export interface ElementDialogData {
   /** Cibles possibles des prérequis. */
   skills: { key: string; name: string }[];
   edges: { key: string; name: string }[];
+  /** Pour composer une ascendance. */
+  ancestry?: BuilderSources;
 }
 
 const text = (value: unknown) => new FormControl(String(value ?? ''), { nonNullable: true });
@@ -49,6 +52,7 @@ function requirementGroup({ type, selector, value, label }: Requirement) {
 
 @Component({
   imports: [
+    AncestryBuilder,
     MatButtonModule,
     MatCheckboxModule,
     MatDialogModule,
@@ -85,11 +89,13 @@ export class ElementDialog {
     isCoreSkill: new FormControl(this.initial['isCoreSkill'] === true, { nonNullable: true }),
     rank: text(this.initial['rank'] ?? 'Novice'),
     pp: new FormControl(Number(this.initial['pp'] ?? 1), { nonNullable: true }),
-    grants: text(((this.initial['grants'] ?? []) as { name: string }[]).map((grant) => grant.name).join('\n')),
     category: text(this.initial['category']),
     isArcaneBackground: new FormControl(this.initial['isArcaneBackground'] === true, { nonNullable: true }),
     requirements: new FormArray(((this.initial['requirements'] ?? []) as Requirement[]).map(requirementGroup)),
   });
+
+  private readonly builder = viewChild(AncestryBuilder);
+  protected readonly initialGrants = (this.initial['grants'] ?? []) as Grant[];
 
   protected addRequirement(): void {
     this.form.controls.requirements.push(requirementGroup({ type: 'rank', value: 0 }));
@@ -104,13 +110,18 @@ export class ElementDialog {
       data: {
         ...value,
         pp: Number(value.pp),
-        grants: value.grants.split('\n').filter((line) => line.trim()).map((name) => ({ name })),
+        grants: this.builder()?.grants() ?? [],
       },
     };
     // Le moteur ne retient que les champs propres à la nature de l'élément.
     const { element, anomalies } = parseElement(body);
     this.errors.set(anomalies.map(({ code }) => code));
     if (!element) return;
+    const builder = this.builder();
+    if (builder && builder.total() !== this.data.ancestry!.target) {
+      this.errors.set(['element.ancestry.points']);
+      return;
+    }
 
     const { key: _key, ...input } = element;
     const url = `/api/universes/${this.data.universeId}/elements`;

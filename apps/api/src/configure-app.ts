@@ -9,6 +9,8 @@ const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
 export function configureApp(app: INestApplication, { webRoot }: { webRoot?: string } = {}): INestApplication {
   app.use(localOnly);
   app.use(compression());
+  // Au-delà des 100 ko par défaut : les images d'univers voyagent en JSON.
+  app.use(express.json({ limit: '2mb' }));
   if (webRoot) {
     app.use(express.static(webRoot));
     app.use(applicationPage(join(webRoot, 'index.html')));

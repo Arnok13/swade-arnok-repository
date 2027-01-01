@@ -8,5 +8,6 @@ import { CatalogueService } from './catalogue.service.js';
   imports: [UniversesModule, FoundryModule],
   controllers: [CatalogueController],
   providers: [CatalogueService],
+  exports: [CatalogueService],
 })
 export class CatalogueModule {}

@@ -23,7 +23,9 @@ describe('/api/universes', () => {
       imports: [AppModule.forRoot(mongo.getUri())],
     }).compile();
     app = configureApp(moduleRef.createNestApplication());
-    await app.init();
+    // Le serveur écoute une seule fois : ouvert et fermé à chaque requête, il bloquait par moments
+    // l'envoi des réponses volumineuses.
+    await app.listen(0, '127.0.0.1');
   });
 
   afterAll(async () => {
@@ -31,11 +33,62 @@ describe('/api/universes', () => {
     await mongo?.stop();
   });
 
+  it('keeps a background picture apart from the universe, and serves it', async () => {
+    const { body: created } = await api().post('/api/universes').send({ name: 'Fond' }).expect(201);
+    const url = `/api/universes/${created.id}`;
+    // Plus lourd que la limite par défaut du serveur (100 ko).
+    const image = `data:image/jpeg;base64,${'QUJD'.repeat(100_000)}`;
+
+    await api().put(`${url}/background`).send({ image }).expect(204);
+    await api().put(url).send({ name: 'Fond' }).expect(200);
+    const { body: universe } = await api().get(url);
+    expect(universe.background).toMatch(new RegExp(`^${url}/background\\?v=\\d+$`));
+
+    // `fetch` plutôt que supertest : ce dernier restait par moments bloqué sur cette réponse binaire.
+    const served = await fetch(`${await app.getUrl()}${universe.background}`);
+    expect(served.headers.get('content-type')).toBe('image/jpeg');
+    expect((await served.arrayBuffer()).byteLength).toBe(300_000);
+
+    await api().put(`${url}/background`).send({ image: null }).expect(204);
+    expect((await api().get(url)).body).not.toHaveProperty('background');
+    await api().get(`${url}/background`).expect(404);
+    await api().put(`${url}/background`).send({ image: 'data:image/svg+xml;base64,PHN2Zz4=' }).expect(400);
+    await api().delete(url).expect(204);
+  });
+
+  it('keeps a custom logo across edits, and removes it', async () => {
+    const { body: created } = await api().post('/api/universes').send({ name: 'Logo' }).expect(201);
+    const url = `/api/universes/${created.id}`;
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+
+    await api().put(`${url}/logo`).send({ logo }).expect(204);
+    await api().put(url).send({ name: 'Logo' }).expect(200);
+    expect((await api().get(url)).body.logo).toBe(logo);
+
+    await api().put(`${url}/logo`).send({ logo: null }).expect(204);
+    expect((await api().get(url)).body).not.toHaveProperty('logo');
+    await api().delete(url).expect(204);
+  });
+
+  it.each([
+    'data:image/svg+xml;base64,PHN2Zz4=',
+    'https://example.org/logo.png',
+    `data:image/png;base64,${'A'.repeat(95_000)}`,
+    42,
+  ])('refuses an unusable logo (%#)', async (logo) => {
+    const { body: created } = await api().post('/api/universes').send({ name: `Logo ${String(logo).length}` }).expect(201);
+    const response = await api().put(`/api/universes/${created.id}/logo`).send({ logo }).expect(400);
+
+    expect(response.body.anomalies[0].code).toBe('universe.logo.invalid');
+    await api().delete(`/api/universes/${created.id}`).expect(204);
+  });
+
   it('creates, reads, updates, lists and deletes a universe', async () => {
     const { body: created } = await api().post('/api/universes').send(ferremont).expect(201);
     expect(created).toEqual({
       id: expect.any(String),
       description: '',
+      ancestryPoints: 2,
       ...ferremont,
       rules: [{ ...ferremont.rules[0], description: '' }],
     });

@@ -1,4 +1,14 @@
-import { type FoundryModule, FOUNDRY_MODULES, type GameElement, type Source, SOURCES, toElement } from '@swade-repo/rules';
+import {
+  type AbilityValue,
+  applyAbilityValues,
+  type FoundryModule,
+  FOUNDRY_MODULES,
+  type GameElement,
+  parseAbilityValues,
+  type Source,
+  SOURCES,
+  toElement,
+} from '@swade-repo/rules';
 import { ClassicLevel } from 'classic-level';
 import { cp, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -52,22 +62,37 @@ export async function readElements(dataPath: string, source: Source): Promise<Ga
   const packs = (await readManifest(dataPath, source))?.packs ?? [];
   const workspace = await mkdtemp(join(tmpdir(), 'swade-import-'));
   const elements: GameElement[] = [];
+  /** Coûts des capacités d'ascendance, donnés par les tableaux des journaux de règles. */
+  const values: AbilityValue[] = [];
 
   try {
     for (const [index, pack] of packs.entries()) {
-      if (pack.type !== 'Item' || !pack.path) continue;
+      if ((pack.type !== 'Item' && pack.type !== 'JournalEntry') || !pack.path) continue;
       const original = resolve(moduleDirectory, pack.path);
       // Le manifeste ne doit pas faire lire hors de son module.
       if (!original.startsWith(moduleDirectory + sep) || !(await isDirectory(original))) continue;
 
       const copy = join(workspace, String(index));
       await cp(original, copy, { recursive: true, filter: (file) => basename(file) !== 'LOCK' });
-      elements.push(...(await readPack(copy, source)));
+      if (pack.type === 'Item') elements.push(...(await readPack(copy, source)));
+      else values.push(...(await readAbilityValues(copy)));
     }
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
-  return elements;
+  return applyAbilityValues(elements, values);
+}
+
+async function readAbilityValues(directory: string): Promise<AbilityValue[]> {
+  const db = new ClassicLevel<string, { text?: { content?: string } }>(directory, { valueEncoding: 'json' });
+  try {
+    const pages = await db.values({ gte: '!journal.pages!', lt: '!journal.pages"' }).all();
+    return pages.flatMap(({ text }) =>
+      text?.content?.includes('Ancestral Abilities') ? parseAbilityValues(text.content) : [],
+    );
+  } finally {
+    await db.close();
+  }
 }
 
 async function readPack(directory: string, source: Source): Promise<GameElement[]> {

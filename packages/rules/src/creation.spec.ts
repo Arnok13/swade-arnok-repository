@@ -123,7 +123,7 @@ describe('hindrances', () => {
   it('gives two points for a major one and one for a minor one, four at most', () => {
     const many = hindrances(['Greedy', 'major'], ['Vow', 'major'], ['Loyal', 'minor']);
 
-    expect(check({ hindrances: many }).points.hindrances).toEqual({ gained: 4, spent: 0 });
+    expect(check({ hindrances: many }).points.hindrances).toMatchObject({ gained: 4, spent: 0 });
   });
 
   it('refuses a severity the hindrance does not have', () => {
@@ -149,7 +149,7 @@ describe('edges and money', () => {
   it('charges one hindrance point for extra funds', () => {
     const result = check({ extraFunds: 1, hindrances: hindrances(['Loyal', 'minor']) });
 
-    expect(result.points.hindrances).toEqual({ gained: 1, spent: 1 });
+    expect(result.points.hindrances).toMatchObject({ gained: 1, spent: 1 });
     expect(result.anomalies.map((a) => a.code)).not.toContain('budget.overspent');
   });
 
@@ -277,7 +277,7 @@ describe('powers allowed by an arcane background', () => {
   it('grants the imposed powers, which need not be chosen and cannot be removed', () => {
     const result = check({ ...pact, powers: powers('Spark') });
 
-    expect(result.powers).toEqual({ granted: powers('Storm'), all: powers('Storm', 'Spark') });
+    expect(result.powers).toEqual({ granted: powers('Storm'), all: powers('Storm', 'Spark'), available: powers('Gust', 'Spark', 'Storm') });
     const found = result.anomalies.map((a) => a.code);
     expect(found).not.toContain('power.rank');
     expect(found).not.toContain('power.count-unused');
@@ -312,5 +312,28 @@ describe('powers allowed by an arcane background', () => {
 
     expect(codes({ ...paths, powers: powers('Spark', 'Wall') })).toContain('power.package-incomplete');
     expect(codes({ ...paths, powers: powers('Wall', 'Ward') })).not.toContain('power.package-incomplete');
+  });
+});
+
+describe('an ancestry which wraps a hindrance in an ability of its own', () => {
+  const ogres = element('ancestry', 'Brutes', { grants: [{ name: 'Vow (Minor)', uuid: 'Compendium.x.y.Item.wrap1' }] });
+  const wrapper: StoredElement = { source: 'core', kind: 'ability', key: 'brutes-vow-minor', name: 'Brutes-Vow (Minor)', description: '', foundryId: 'wrap1', data: {} };
+
+  it('grants the hindrance itself', () => {
+    const result = validateCharacter(character({ ancestry: ogres.ref }), { ...context, catalogue: [...catalogue, ogres], abilities: [wrapper] });
+
+    expect(result.traits.hindrances).toEqual([ref('hindrance', 'Vow')]);
+  });
+});
+
+describe('where the hindrance points go', () => {
+  it('gives the points used by each purchase beyond the free budget', () => {
+    const result = check({
+      hindrances: hindrances(['Greedy', 'major'], ['Vow', 'major']),
+      attributes: attributes({ agility: 8, smarts: 8, spirit: 8 }),
+      extraFunds: 1,
+    });
+
+    expect(result.points.hindrances).toMatchObject({ gained: 4, uses: { attributes: 2, edges: 0, skills: 0, funds: 1 } });
   });
 });

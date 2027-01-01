@@ -1,8 +1,9 @@
-import { ancestryTraits, type Traits } from './ancestry.js';
+import { ancestryTraits, bonusesOf, modifiersOf, type Traits } from './ancestry.js';
 import { type ArcaneRules, arcaneRules } from './arcane.js';
 import { ATTRIBUTES, type CatalogueElement, elementRef, RANKS, type StoredElement } from './catalogue.js';
-import type { Character } from './character.js';
+import type { Attribute, Character } from './character.js';
 import { type Anomaly, assess, type Assessment } from './conformity.js';
+import { type Stat, STATS } from './content.js';
 import { checkRequirements, type Holdings } from './requirements.js';
 import type { CreationBudget } from './universe.js';
 
@@ -17,12 +18,19 @@ export interface CreationContext {
 export interface CreationResult extends Assessment {
   traits: Traits;
   /** `granted` : imposés par les Atouts Arcanes, non modifiables. `all` : ceux-ci et les pouvoirs choisis. */
-  powers: { granted: string[]; all: string[] };
+  /** `available` : `undefined` quand les Atouts Arcanes ne limitent pas le choix. */
+  powers: { granted: string[]; all: string[]; available?: string[] };
+  /** Dés obtenus sans dépense. */
+  starts: { attributes: Character['attributes']; skills: Record<string, number> };
+  /** Ce que possède le personnage, pour juger les prérequis d'un Atout proposé. */
+  holdings: Holdings;
+  /** Statistiques dérivées, sans équipement. `toughness` comprend l'armure naturelle. */
+  stats: Record<Stat, number>;
   points: {
     attributes: { spent: number; budget: number };
     skills: { spent: number; budget: number };
-    /** Points gagnés (plafonnés) et points nécessaires pour couvrir les dépassements. */
-    hindrances: { gained: number; spent: number };
+    /** Points gagnés (plafonnés), nécessaires pour couvrir les dépassements, et leur emploi. */
+    hindrances: { gained: number; spent: number; uses: Record<'attributes' | 'edges' | 'skills' | 'funds', number> };
     edges: { chosen: number; free: number };
   };
 }
@@ -30,6 +38,9 @@ export interface CreationResult extends Assessment {
 const CORE_SKILLS = ['athletics', 'common-knowledge', 'notice', 'persuasion', 'stealth'];
 const DICE = [4, 6, 8, 10, 12, 13, 14];
 const D12 = DICE.indexOf(12);
+
+export const isCoreSkill = (skill: { key: string; data: Record<string, unknown> }): boolean =>
+  skill.data['isCoreSkill'] === true || CORE_SKILLS.includes(skill.key);
 
 export function validateCharacter(character: Character, context: CreationContext): CreationResult {
   const isPlayer = character.kind === 'pc';
@@ -51,6 +62,21 @@ export function validateCharacter(character: Character, context: CreationContext
   if (traits.offersHeritage && !character.heritage) creation.push(warning('heritage.missing'));
   if (!traits.offersHeritage && character.heritage) creation.push(error('heritage.not-offered'));
 
+  // Capacités attribuées en plus de l'ascendance : libres pour un PNJ, sur dérogation pour un PJ.
+  for (const id of character.abilities ?? []) {
+    const ability = context.abilities.find((candidate) => (candidate.foundryId ?? candidate.id) === id);
+    if (!ability) {
+      prerequisites.push(error('element.unknown', { ref: id }));
+      continue;
+    }
+    if (isPlayer) prerequisites.push(error('ability.not-allowed', { name: ability.name }));
+    traits.modifiers.push(...modifiersOf(ability));
+    for (const { trait, key, steps } of bonusesOf(ability)) {
+      if (trait === 'attribute') traits.attributes[key as Attribute] += steps;
+      else traits.skills[elementRef('skill', key)] = (traits.skills[elementRef('skill', key)] ?? 0) + steps;
+    }
+  }
+
   // Attributs
   let attributeSpent = 0;
   for (const attribute of ATTRIBUTES) {
@@ -62,14 +88,14 @@ export function validateCharacter(character: Character, context: CreationContext
 
   // Compétences : celles de base et celles de l'ascendance s'acquièrent sans dépense.
   const startOf = (element: CatalogueElement) => {
-    const core = element.data['isCoreSkill'] === true || CORE_SKILLS.includes(element.key);
-    return (core ? 0 : -1) + (traits.skills[element.ref] ?? 0);
+    return (isCoreSkill(element) ? 0 : -1) + (traits.skills[element.ref] ?? 0);
   };
   const dice = new Map<string, number>();
   for (const element of context.catalogue) {
     const start = element.kind === 'skill' ? startOf(element) : -1;
     if (start >= 0) dice.set(element.ref, DICE[start]!);
   }
+  const startSkills = Object.fromEntries(dice);
   let skillSpent = 0;
   for (const { ref, die } of character.skills) {
     const element = find(ref);
@@ -149,11 +175,14 @@ export function validateCharacter(character: Character, context: CreationContext
 
   // Dépenses
   const free = context.budget.freeEdges + traits.freeEdges;
-  const needed =
-    2 * Math.max(0, attributeSpent - context.budget.attributePoints) +
-    Math.max(0, skillSpent - context.budget.skillPoints) +
-    2 * Math.max(0, character.edges.length - free) +
-    character.extraFunds;
+  // Un attribut ou un Atout coûte 2 points de Handicaps, un point de compétence ou des fonds 1 point.
+  const uses = {
+    attributes: 2 * Math.max(0, attributeSpent - context.budget.attributePoints),
+    edges: 2 * Math.max(0, character.edges.length - free),
+    skills: Math.max(0, skillSpent - context.budget.skillPoints),
+    funds: character.extraFunds,
+  };
+  const needed = uses.attributes + uses.edges + uses.skills + uses.funds;
   if (needed > gained) creation.push(error('budget.overspent', { points: needed - gained }));
   else if (needed < gained) creation.push(warning('hindrances.unused', { points: gained - needed }));
 
@@ -169,13 +198,47 @@ export function validateCharacter(character: Character, context: CreationContext
   return {
     ...assess(character.kind, isPlayer ? [...prerequisites, ...creation] : prerequisites, character.waivers),
     traits: { ...traits, skills: startingDice(traits, catalogue, startOf) },
-    powers: { granted, all: allPowers },
+    powers: { granted, all: allPowers, ...availablePowers(backgrounds) },
+    starts: {
+      attributes: Object.fromEntries(
+        ATTRIBUTES.map((attribute) => [attribute, DICE[traits.attributes[attribute]]!]),
+      ) as Character['attributes'],
+      skills: startSkills,
+    },
+    holdings,
+    stats: derivedStats(character, dice, [
+      ...traits.modifiers,
+      ...[...new Set([...holdings.edges, ...holdings.hindrances])].flatMap((ref) => {
+        const element = catalogue.get(ref);
+        return element ? modifiersOf(element) : [];
+      }),
+    ]),
     points: {
       attributes: { spent: attributeSpent, budget: context.budget.attributePoints },
       skills: { spent: skillSpent, budget: context.budget.skillPoints },
-      hindrances: { gained, spent: needed },
+      hindrances: { gained, spent: needed, uses },
       edges: { chosen: character.edges.length, free },
     },
+  };
+}
+
+/** Allure 6 ; Parade 2 + la moitié de Combat ; Résistance 2 + la moitié de Vigueur, Taille et armure. */
+function derivedStats(
+  character: Character,
+  skills: ReadonlyMap<string, number>,
+  changes: { stat: Stat; value: number }[],
+): Record<Stat, number> {
+  const total = Object.fromEntries(
+    STATS.map((stat) => [stat, changes.filter((change) => change.stat === stat).reduce((sum, { value }) => sum + value, 0)]),
+  ) as Record<Stat, number>;
+  const half = (die: number | undefined) => Math.floor((die ?? 0) / 2);
+
+  return {
+    pace: 6 + total.pace,
+    parry: 2 + half(skills.get(elementRef('skill', 'fighting'))) + total.parry,
+    toughness: 2 + half(character.attributes.vigor) + total.size + total.toughness + total.armor,
+    armor: total.armor,
+    size: total.size,
   };
 }
 
@@ -184,12 +247,17 @@ interface Background {
   rules: ArcaneRules;
 }
 
+function availablePowers(backgrounds: Background[]): { available?: string[] } {
+  if (!backgrounds.length || backgrounds.some(({ rules }) => !rules.availablePowers)) return {};
+  return { available: [...new Set(backgrounds.flatMap(({ rules }) => rules.availablePowers!))].sort() };
+}
+
 /** Ne restreint que si chaque Atout Arcanes donne sa liste ; les pouvoirs créés pour l'univers restent permis. */
 function unavailablePowers(backgrounds: Background[], chosen: CatalogueElement[]): Anomaly[] {
-  if (!backgrounds.length || backgrounds.some(({ rules }) => !rules.availablePowers)) return [];
-  const available = new Set(backgrounds.flatMap(({ rules }) => rules.availablePowers!));
+  const { available } = availablePowers(backgrounds);
+  if (!available) return [];
   return chosen
-    .filter((power) => power.source !== 'universe' && !available.has(power.ref))
+    .filter((power) => power.source !== 'universe' && !available.includes(power.ref))
     .map((power) => error('power.not-available', { ref: power.ref, name: power.name }));
 }
 
@@ -213,6 +281,37 @@ function powerCount(backgrounds: Background[], character: Character, chosen: num
   const allowed = backgrounds.reduce((sum, { rules }) => sum + rules.startingPowers!, 2 * newPowers);
   if (chosen > allowed) return [error('power.count-exceeded', { points: chosen - allowed })];
   return chosen < allowed ? [warning('power.count-unused', { points: allowed - chosen })] : [];
+}
+
+/** Change d'ascendance en conservant les types de dé achetés. */
+export function changeAncestry(character: Character, ancestry: string, context: CreationContext): Character {
+  const { heritage: _heritage, ...kept } = character;
+  const next: Character = { ...kept, ancestry };
+  return rebase(character, next, context);
+}
+
+/** Décale les dés quand les dés de départ changent (ascendance, Héritage). */
+export function rebase(previous: Character, next: Character, context: CreationContext): Character {
+  const before = validateCharacter(previous, context).starts;
+  const after = validateCharacter(next, context).starts;
+  const shift = (die: number, from: number, to: number) =>
+    DICE[Math.max(0, Math.min(DICE.length - 1, DICE.indexOf(die) + to - from))]!;
+  const step = (die: number | undefined) => (die === undefined ? -1 : DICE.indexOf(die));
+
+  return {
+    ...next,
+    attributes: Object.fromEntries(
+      ATTRIBUTES.map((attribute) => [
+        attribute,
+        shift(next.attributes[attribute], step(before.attributes[attribute]), step(after.attributes[attribute])),
+      ]),
+    ) as Character['attributes'],
+    skills: next.skills.flatMap(({ ref, die }) => {
+      const start = step(after.skills[ref]);
+      const moved = DICE.indexOf(die) + start - step(before.skills[ref]);
+      return moved > start ? [{ ref, die: DICE[Math.min(DICE.length - 1, moved)]! }] : [];
+    }),
+  };
 }
 
 /** Dé de départ des compétences que l'ascendance améliore, pour l'affichage. */

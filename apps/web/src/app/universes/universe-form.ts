@@ -25,10 +25,12 @@ import {
   type UniverseInput,
   type UniverseRule,
 } from '@swade-repo/rules';
-import { map } from 'rxjs';
+import { map, of, switchMap } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
 import { THEME_ICONS, ThemeService } from '../core/themes';
+import { ImageReader } from './image-reader';
 import { UniverseApi } from './universe-api';
+import { UniverseLogo } from './universe-logo';
 
 const text = (value = '') => new FormControl(value, { nonNullable: true });
 
@@ -59,6 +61,7 @@ function ruleGroup({ name, description, effects }: UniverseRule) {
     ReactiveFormsModule,
     RouterLink,
     TranslocoDirective,
+    UniverseLogo,
   ],
   templateUrl: './universe-form.html',
   styleUrl: './universe-form.scss',
@@ -83,9 +86,19 @@ export class UniverseForm implements OnInit {
     description: text(),
     theme: new FormControl<Theme>('neutral', { nonNullable: true }),
     companions: new FormControl<Companion[]>([], { nonNullable: true }),
+    ancestryPoints: new FormControl<number>(2, { nonNullable: true }),
     rules: new FormArray<ReturnType<typeof ruleGroup>>([]),
   });
 
+  private readonly images = inject(ImageReader);
+  /** Adresse de l'image enregistrée, ou image nouvellement choisie. */
+  protected readonly background = signal<string | null>(null);
+  private savedBackground: string | null = null;
+  /** `null` : pas de logo, l'icône du thème le remplace. */
+  protected readonly logo = signal<string | null>(null);
+  private savedLogo: string | null = null;
+  /** Identifiant obtenu à la création, si l'enregistrement du logo échoue ensuite. */
+  private createdId?: string;
   protected readonly errors = signal<string[]>([]);
   /** Faux tant qu'un univers existant n'est pas chargé : on ne l'écrase jamais à vide. */
   protected readonly ready = signal(false);
@@ -116,10 +129,50 @@ export class UniverseForm implements OnInit {
         next: (universe) => {
           universe.rules.forEach((rule) => this.form.controls.rules.push(ruleGroup(rule)));
           this.form.patchValue({ ...universe, rules: undefined });
+          this.savedLogo = universe.logo ?? null;
+          this.logo.set(this.savedLogo);
+          this.savedBackground = universe.background ?? null;
+          this.setBackground(this.savedBackground);
           this.ready.set(true);
         },
         error: (error: HttpErrorResponse) => this.errors.set(errorCodes(error)),
       });
+  }
+
+  protected chooseLogo(input: HTMLInputElement): Promise<void> {
+    return this.choose(input, (file) => this.images.logo(file), (logo) => this.logo.set(logo), 'universe.logo.invalid');
+  }
+
+  protected chooseBackground(input: HTMLInputElement): Promise<void> {
+    return this.choose(
+      input,
+      (file) => this.images.background(file),
+      (image) => this.setBackground(image),
+      'universe.background.invalid',
+    );
+  }
+
+  protected setBackground(image: string | null): void {
+    this.background.set(image);
+    this.themes.background(image);
+  }
+
+  private async choose(
+    input: HTMLInputElement,
+    read: (file: File) => Promise<string>,
+    keep: (image: string) => void,
+    error: string,
+  ): Promise<void> {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      keep(await read(file));
+      this.errors.set([]);
+    } catch {
+      this.errors.set([error]);
+    }
+    // Le même fichier doit pouvoir être choisi de nouveau.
+    input.value = '';
   }
 
   protected addRule(): void {
@@ -136,13 +189,24 @@ export class UniverseForm implements OnInit {
     if (!universe) return;
 
     this.saving.set(true);
-    this.api.save(universe, this.id()).subscribe({
-      next: () => void this.router.navigate(['/universes']),
-      error: (error: HttpErrorResponse) => {
-        this.errors.set(errorCodes(error));
-        this.saving.set(false);
-      },
-    });
+    const logo = this.logo();
+    const background = this.background();
+    this.api
+      .save(universe, this.id() ?? this.createdId)
+      .pipe(
+        switchMap((saved) => {
+          this.createdId = saved.id;
+          return logo === this.savedLogo ? of(saved.id) : this.api.setLogo(saved.id, logo).pipe(map(() => saved.id));
+        }),
+        switchMap((id) => (background === this.savedBackground ? of(undefined) : this.api.setBackground(id, background))),
+      )
+      .subscribe({
+        next: () => void this.router.navigate(['/universes']),
+        error: (error: HttpErrorResponse) => {
+          this.errors.set(errorCodes(error));
+          this.saving.set(false);
+        },
+      });
   }
 
   /** Aperçu en cours de saisie : les modificateurs incomplets comptent pour zéro. */

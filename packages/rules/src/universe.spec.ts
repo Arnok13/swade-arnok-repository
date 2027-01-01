@@ -7,6 +7,7 @@ const valid: UniverseInput = {
   theme: 'fantasy',
   companions: ['fantasy'],
   rules: [{ name: 'Érudits', description: '', effects: [{ target: 'skillPoints', amount: 3 }] }],
+  ancestryPoints: 2,
 };
 
 const codes = (input: unknown) => parseUniverse(input).anomalies.map((a) => a.code);
@@ -23,6 +24,7 @@ describe('parseUniverse', () => {
       theme: 'neutral',
       companions: [],
       rules: [],
+      ancestryPoints: 2,
     });
   });
 

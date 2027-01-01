@@ -1,0 +1,51 @@
+:host {
+  display: block;
+  max-width: 60rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+
+  h2 {
+    flex: 1;
+  }
+}
+
+mat-card {
+  margin-bottom: 0.5rem;
+}
+
+mat-card-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.kind {
+  min-width: 2.5rem;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.name {
+  min-width: 12rem;
+  font: var(--mat-sys-title-medium);
+  color: var(--mat-sys-primary);
+}
+
+.details {
+  flex: 1;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

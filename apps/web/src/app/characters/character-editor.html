@@ -1,0 +1,451 @@
+<ng-container *transloco="let t">
+  <a matButton [routerLink]="['/universes', id(), 'characters']"><mat-icon>arrow_back</mat-icon>{{ t('editor.back') }}</a>
+
+  @for (code of errors(); track code) {
+    <p class="error" role="alert">{{ t('errors.' + code) }}</p>
+  }
+
+  @if (character(); as current) {
+    @if (result(); as check) {
+      <mat-card appearance="filled" class="sheet-header">
+        <mat-card-content>
+          @if (universe(); as world) {
+            <app-universe-logo [theme]="world.theme" [logo]="world.logo" />
+          }
+          <div class="title">
+            <span class="name">{{ current.name || t('editor.unnamed') }}</span>
+            <span class="hint">{{ t('characters.kinds.' + current.kind) }} · {{ t('ranks.' + ranks[current.rank]) }}</span>
+          </div>
+          @if (isPlayer()) {
+            <dl class="budgets">
+              <div data-budget="hindrances" [class.over]="check.points.hindrances.spent > check.points.hindrances.gained">
+                <dt>{{ t('editor.hindrancePoints') }}</dt>
+                <dd>{{ check.points.hindrances.spent }} / {{ check.points.hindrances.gained }}</dd>
+                @if (check.points.hindrances.gained > check.points.hindrances.spent) {
+                  <dd class="extra">{{ t('spend.left', { count: check.points.hindrances.gained - check.points.hindrances.spent }) }}</dd>
+                }
+              </div>
+              @for (name of budgetNames; track name) {
+                @if (budgets(); as all) {
+                  <div [attr.data-budget]="name" [class.over]="all[name].over">
+                    <dt>{{ t(name === 'edges' ? 'editor.freeEdges' : 'editor.steps.' + name) }}</dt>
+                    <dd>{{ all[name].spent }} / {{ all[name].max }}</dd>
+                    @if (all[name].extra) {
+                      <dd class="extra">{{ t('spend.included', { count: all[name].extra }) }}</dd>
+                    }
+                  </div>
+                }
+              }
+            </dl>
+          }
+          <app-status-badge [status]="check.status" />
+          <button matButton="filled" type="button" data-action="save" [disabled]="saving()" (click)="save()">
+            <mat-icon>save</mat-icon>{{ t('common.save') }}
+          </button>
+        </mat-card-content>
+        @if (!dirty()) {
+          <span class="sr-only" role="status">{{ t('editor.upToDate') }}</span>
+        }
+      </mat-card>
+
+      <mat-stepper orientation="vertical">
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.identity') }}</ng-template>
+          <section data-step="identity">
+            <div class="row">
+              <mat-form-field class="grow" data-field="name">
+                <mat-label>{{ t('editor.name') }}</mat-label>
+                <input matInput maxlength="80" [value]="current.name" (input)="change({ name: $any($event.target).value })" />
+              </mat-form-field>
+              <mat-form-field class="advances" data-field="advances">
+                <mat-label>{{ t('editor.advances') }}</mat-label>
+                <input matInput type="number" min="0" max="100" step="1" [value]="current.advances" (input)="setAdvances($any($event.target).value)" />
+              </mat-form-field>
+              <span data-field="rank"><strong>{{ t('editor.rank') }}</strong> {{ t('ranks.' + ranks[current.rank]) }}</span>
+            </div>
+
+            <h3>{{ t('editor.ancestry') }}</h3>
+            <div class="list">
+            @for (element of ancestries(); track element.ref) {
+              <div class="pick" [attr.data-ref]="element.ref" [class.chosen]="current.ancestry === element.ref">
+                <button matButton type="button" [attr.aria-pressed]="current.ancestry === element.ref" (click)="pickAncestry(element.ref)">
+                  <mat-icon>{{ current.ancestry === element.ref ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon>
+                  {{ element.name }}
+                </button>
+                <span class="summary">{{ summary(element, t) }}</span>
+                <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
+              </div>
+            }
+            </div>
+            @if (check.traits.offersHeritage) {
+              <div class="row" data-field="heritage">
+                <span>{{ t('editor.heritage') }}</span>
+                <mat-button-toggle-group [value]="current.heritage" (change)="pickHeritage($event.value)">
+                  <mat-button-toggle value="edge">{{ t('editor.heritageEdge') }}</mat-button-toggle>
+                  <mat-button-toggle value="agility">{{ t('editor.heritageAgility') }}</mat-button-toggle>
+                </mat-button-toggle-group>
+              </div>
+            }
+            @if (ancestryAbilities().length) {
+              <div class="traits" data-field="ancestry-traits">
+                <p><strong>{{ t('editor.abilities') }}</strong> {{ ancestryAbilities().join(', ') }}</p>
+                @if (startingDice().length) {
+                  <p>
+                    <strong>{{ t('editor.startingDice') }}</strong>
+                    @for (start of startingDice(); track $index) {
+                      <span class="granted">{{ start.key ? t(start.key) : start.name }} {{ start.die }}</span>
+                    }
+                  </p>
+                }
+                <ng-container *ngTemplateOutlet="granted; context: { $implicit: check.traits.hindrances.concat(check.traits.edges) }" />
+              </div>
+            }
+            <div class="row">
+              <button matButton="tonal" type="button" matStepperNext><mat-icon>arrow_downward</mat-icon>{{ t('editor.next') }}</button>
+            </div>
+          </section>
+        </mat-step>
+
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.hindrances') }} ({{ current.hindrances.length }})</ng-template>
+          <section data-step="hindrances">
+            <ng-container *ngTemplateOutlet="granted; context: { $implicit: check.traits.hindrances }" />
+            @if (isPlayer()) {
+              <div class="spending" data-field="spending">
+                <p>
+                  <strong>{{ t('editor.spending.title', { gained: check.points.hindrances.gained }) }}</strong>
+                  <span class="hint">{{ t('editor.spending.hint') }}</span>
+                </p>
+                <dl class="budgets">
+                  @for (use of spendings; track use) {
+                    <div [attr.data-use]="use">
+                      <dt>{{ t('editor.spending.' + use) }}</dt>
+                      <dd>{{ check.points.hindrances.uses[use] }}</dd>
+                    </div>
+                  }
+                  <div data-use="remaining" [class.over]="check.points.hindrances.spent > check.points.hindrances.gained">
+                    <dt>{{ t('editor.spending.remaining') }}</dt>
+                    <dd>{{ check.points.hindrances.gained - check.points.hindrances.spent }}</dd>
+                  </div>
+                </dl>
+                <div class="row" data-field="funds">
+                  <span>{{ t('editor.extraFunds') }}</span>
+                  <button matIconButton type="button" data-action="dec" [attr.aria-label]="t('editor.decrease')" [disabled]="!current.extraFunds" (click)="stepFunds(-1)">
+                    <mat-icon>remove</mat-icon>
+                  </button>
+                  <span class="die">{{ current.extraFunds }}</span>
+                  <button matIconButton type="button" data-action="inc" [attr.aria-label]="t('editor.increase')" [disabled]="current.extraFunds >= 20" (click)="stepFunds(1)">
+                    <mat-icon>add</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+            <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'hindrances' }" />
+            <div class="list">
+              @for (element of hindrances(); track element.ref) {
+                <div class="pick" [attr.data-ref]="element.ref" [class.chosen]="severityOf(element.ref)">
+                  <span class="label">{{ element.name }}</span>
+                  <span class="summary">
+                    @for (severity of severities(element); track severity) {
+                      <span class="badge severity-{{ severity }}" [attr.data-badge]="severity">
+                        <mat-icon aria-hidden="true">{{ severityIcons[severity] }}</mat-icon>{{ t('severities.' + severity) }}
+                      </span>
+                    }
+                  </span>
+                  @for (severity of severities(element); track severity) {
+                    <button
+                      class="severity-{{ severity }}"
+                      [matButton]="severityOf(element.ref) === severity ? 'filled' : 'outlined'"
+                      type="button"
+                      [attr.data-action]="severity"
+                      [attr.aria-label]="t('severities.' + severity) + (isPlayer() ? (severity === 'major' ? ' (+2)' : ' (+1)') : '') + ' : ' + element.name"
+                      [attr.aria-pressed]="severityOf(element.ref) === severity"
+                      (click)="setHindrance(element.ref, severityOf(element.ref) === severity ? undefined : severity)"
+                    >
+                      <mat-icon aria-hidden="true">{{ severityIcons[severity] }}</mat-icon>{{ t('severities.' + severity) }}{{ isPlayer() ? (severity === 'major' ? ' (+2)' : ' (+1)') : '' }}
+                    </button>
+                  }
+                  <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
+                </div>
+              }
+            </div>
+            <div class="row">
+              <button matButton type="button" matStepperPrevious><mat-icon>arrow_upward</mat-icon>{{ t('editor.previous') }}</button>
+              <button matButton="tonal" type="button" matStepperNext><mat-icon>arrow_downward</mat-icon>{{ t('editor.next') }}</button>
+            </div>
+          </section>
+        </mat-step>
+
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.attributes') }}</ng-template>
+          <section data-step="attributes">
+            @for (attribute of attributeNames; track attribute) {
+              <div class="pick" [attr.data-attribute]="attribute">
+                <span class="label">{{ t('attributes.' + attribute) }}</span>
+                <button matIconButton type="button" data-action="dec" [attr.aria-label]="t('editor.decrease')" [disabled]="!canStepAttribute(attribute, -1)" (click)="stepAttribute(attribute, -1)">
+                  <mat-icon>remove</mat-icon>
+                </button>
+                <span class="die">{{ dieName(current.attributes[attribute]) }}</span>
+                <button matIconButton type="button" data-action="inc" [attr.aria-label]="t('editor.increase')" [disabled]="!canStepAttribute(attribute, 1)" (click)="stepAttribute(attribute, 1)">
+                  <mat-icon>add</mat-icon>
+                </button>
+              </div>
+            }
+            <div class="row">
+              <button matButton type="button" matStepperPrevious><mat-icon>arrow_upward</mat-icon>{{ t('editor.previous') }}</button>
+              <button matButton="tonal" type="button" matStepperNext><mat-icon>arrow_downward</mat-icon>{{ t('editor.next') }}</button>
+            </div>
+          </section>
+        </mat-step>
+
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.skills') }}</ng-template>
+          <section data-step="skills">
+            <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'skills' }" />
+            @for (element of skills(); track element.ref) {
+              <div class="pick" [attr.data-ref]="element.ref" [class.chosen]="skillDie(element.ref)">
+                <span class="label">{{ element.name }}</span>
+                <span class="summary">{{ summary(element, t) }}</span>
+                <button matIconButton type="button" data-action="dec" [attr.aria-label]="t('editor.decrease')" [disabled]="!canStepSkill(element.ref, -1)" (click)="stepSkill(element.ref, -1)">
+                  <mat-icon>remove</mat-icon>
+                </button>
+                <span class="die">{{ skillDie(element.ref) ? dieName(skillDie(element.ref)!) : '—' }}</span>
+                <button matIconButton type="button" data-action="inc" [attr.aria-label]="t('editor.increase')" [disabled]="!canStepSkill(element.ref, 1)" (click)="stepSkill(element.ref, 1)">
+                  <mat-icon>add</mat-icon>
+                </button>
+                <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
+              </div>
+            }
+            <div class="row">
+              <button matButton type="button" matStepperPrevious><mat-icon>arrow_upward</mat-icon>{{ t('editor.previous') }}</button>
+              <button matButton="tonal" type="button" matStepperNext><mat-icon>arrow_downward</mat-icon>{{ t('editor.next') }}</button>
+            </div>
+          </section>
+        </mat-step>
+
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.edges') }} ({{ current.edges.length }})</ng-template>
+          <section data-step="edges">
+            <ng-container *ngTemplateOutlet="granted; context: { $implicit: check.traits.edges }" />
+            <div class="row">
+              <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'edges' }" />
+              <mat-slide-toggle data-field="eligible-edges" [checked]="eligibleOnly()" (change)="setEligibleOnly($event.checked)">
+                {{ t('editor.eligibleOnly') }}
+              </mat-slide-toggle>
+            </div>
+            <div class="list">
+              @for (element of edges(); track element.ref) {
+                <div class="pick" [attr.data-ref]="element.ref" [class.chosen]="current.edges.includes(element.ref)">
+                  <span class="label">{{ element.name }}</span>
+                  <span class="summary" [class.unmet]="!meets(element)">
+                    @if (!meets(element)) {
+                      <mat-icon role="img" aria-hidden="false" [attr.aria-label]="t('editor.unmet')" [title]="t('editor.unmet')">warning</mat-icon>
+                    }
+                    {{ summary(element, t) }}
+                  </span>
+                  @if (toCheck(element)) {
+                    <span class="granted"><mat-icon aria-hidden="true">help</mat-icon>{{ t('editor.toCheck') }}</span>
+                  }
+                  @if (current.edges.includes(element.ref)) {
+                    <button matButton="filled" type="button" data-action="remove" (click)="toggle('edges', element.ref)">
+                      <mat-icon>remove</mat-icon>{{ t('editor.remove') }}
+                    </button>
+                  } @else {
+                    <button matButton="outlined" type="button" data-action="add" (click)="toggle('edges', element.ref)">
+                      <mat-icon>add</mat-icon>{{ t('editor.take') }}
+                    </button>
+                  }
+                  <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
+                </div>
+              } @empty {
+                <p class="hint">{{ t('catalogue.empty') }}</p>
+              }
+            </div>
+            <div class="row">
+              <button matButton type="button" matStepperPrevious><mat-icon>arrow_upward</mat-icon>{{ t('editor.previous') }}</button>
+              <button matButton="tonal" type="button" matStepperNext><mat-icon>arrow_downward</mat-icon>{{ t('editor.next') }}</button>
+            </div>
+          </section>
+        </mat-step>
+
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.powers') }} ({{ check.powers.all.length }})</ng-template>
+          <section data-step="powers">
+            @if (!hasArcane() && !check.powers.all.length) {
+              <p class="hint">{{ t('editor.noArcane') }}</p>
+            } @else {
+              <div class="row">
+                <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'powers' }" />
+                <mat-slide-toggle [checked]="eligibleOnly()" (change)="setEligibleOnly($event.checked)">
+                  {{ t('editor.eligibleOnly') }}
+                </mat-slide-toggle>
+              </div>
+              <div class="list">
+                @for (element of powers(); track element.ref) {
+                  <div
+                    class="pick"
+                    [attr.data-ref]="element.ref"
+                    [attr.data-locked]="check.powers.granted.includes(element.ref) ? '' : null"
+                    [class.chosen]="check.powers.all.includes(element.ref)"
+                  >
+                    <span class="label">{{ element.name }}</span>
+                    <span class="summary">{{ summary(element, t) }}</span>
+                    @if (check.powers.granted.includes(element.ref)) {
+                      <span class="granted"><mat-icon aria-hidden="true">lock</mat-icon>{{ t('editor.imposed') }}</span>
+                    } @else if (current.powers.includes(element.ref)) {
+                      <button matButton="filled" type="button" data-action="remove" (click)="toggle('powers', element.ref)">
+                        <mat-icon>remove</mat-icon>{{ t('editor.remove') }}
+                      </button>
+                    } @else {
+                      <button matButton="outlined" type="button" data-action="add" (click)="toggle('powers', element.ref)">
+                        <mat-icon>add</mat-icon>{{ t('editor.take') }}
+                      </button>
+                    }
+                    <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
+                  </div>
+                }
+              </div>
+            }
+            <div class="row">
+              <button matButton type="button" matStepperPrevious><mat-icon>arrow_upward</mat-icon>{{ t('editor.previous') }}</button>
+              <button matButton="tonal" type="button" matStepperNext><mat-icon>arrow_downward</mat-icon>{{ t('editor.next') }}</button>
+            </div>
+          </section>
+        </mat-step>
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.abilities') }} ({{ current.abilities.length }})</ng-template>
+          <section data-step="abilities">
+            @if (ancestryDetails().length) {
+              <h3>{{ t('editor.fromAncestry') }}</h3>
+              @for (grant of ancestryDetails(); track grant.ref) {
+                <div class="pick">
+                  <mat-icon aria-hidden="true">lock</mat-icon>
+                  <span class="label">{{ grant.name }}</span>
+                  <span class="summary"></span>
+                  <ng-container *ngTemplateOutlet="info; context: { $implicit: grant }" />
+                </div>
+              }
+            }
+            <h3>{{ t('editor.extraAbilities') }}</h3>
+            @if (isPlayer()) {
+              <p class="hint">{{ t('editor.abilityWaiver') }}</p>
+            }
+            <div class="row">
+              <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'abilities' }" />
+            </div>
+            <div class="list">
+              @for (ability of abilities(); track abilityId(ability)) {
+                <div class="pick" [attr.data-ref]="abilityId(ability)" [class.chosen]="current.abilities.includes(abilityId(ability))">
+                  <span class="label">{{ ability.name }}</span>
+                  <span class="summary">{{ ability.data['category'] }}</span>
+                  @if (current.abilities.includes(abilityId(ability))) {
+                    <button matButton="filled" type="button" data-action="remove" (click)="toggleAbility(abilityId(ability))">
+                      <mat-icon>remove</mat-icon>{{ t('editor.remove') }}
+                    </button>
+                  } @else {
+                    <button matButton="outlined" type="button" data-action="add" (click)="toggleAbility(abilityId(ability))">
+                      <mat-icon>add</mat-icon>{{ t('editor.take') }}
+                    </button>
+                  }
+                  <ng-container *ngTemplateOutlet="info; context: { $implicit: { ref: abilityId(ability), name: ability.name, description: ability.description, source: ability.source } }" />
+                </div>
+              } @empty {
+                <p class="hint">{{ t('catalogue.empty') }}</p>
+              }
+            </div>
+            <div class="row">
+              <button matButton type="button" matStepperPrevious><mat-icon>arrow_upward</mat-icon>{{ t('editor.previous') }}</button>
+            </div>
+          </section>
+        </mat-step>
+      </mat-stepper>
+
+      @if (sheet(); as recap) {
+        <mat-card appearance="outlined" class="anomalies" data-field="sheet">
+          <mat-card-header>
+            <mat-card-title>{{ t('editor.sheet') }}</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <p>
+              @for (attribute of attributeNames; track attribute) {
+                <span class="granted"><strong>{{ t('attributes.' + attribute) }}</strong> {{ dieName(current.attributes[attribute]) }}</span>
+              }
+            </p>
+            <p>
+              <span class="granted" data-stat="pace"><strong>{{ t('stats.pace') }}</strong> {{ check.stats.pace }}</span>
+              <span class="granted" data-stat="parry"><strong>{{ t('stats.parry') }}</strong> {{ check.stats.parry }}</span>
+              <span class="granted" data-stat="toughness"><strong>{{ t('stats.toughness') }}</strong> {{ check.stats.toughness }} ({{ check.stats.armor }})</span>
+              <span class="granted" data-stat="size"><strong>{{ t('stats.size') }}</strong> {{ check.stats.size }}</span>
+            </p>
+            @for (line of sheetLines; track line) {
+              @if (recap[line]) {
+                <p><strong>{{ t('editor.steps.' + line) }} :</strong> {{ recap[line] }}</p>
+              }
+            }
+          </mat-card-content>
+        </mat-card>
+      }
+
+      <mat-card appearance="outlined" class="anomalies">
+        <mat-card-header>
+          <mat-card-title>{{ t('editor.conformity') }}</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @for (anomaly of check.anomalies; track $index) {
+            <div class="anomaly" [attr.data-anomaly]="anomaly.code" [class]="anomaly.severity" [class.waived]="anomaly.waived">
+              <mat-icon aria-hidden="true">{{ anomaly.waived ? 'gavel' : anomaly.severity === 'error' ? 'error' : 'warning' }}</mat-icon>
+              <span class="grow">{{ text(anomaly, t) }}</span>
+              @if (anomaly.severity === 'error') {
+                <button matButton type="button" data-action="waive" (click)="waive(anomaly)">
+                  {{ t(anomaly.waived ? 'editor.revoke' : 'editor.waive') }}
+                </button>
+              }
+            </div>
+          } @empty {
+            <p class="hint">{{ t('editor.noAnomaly') }}</p>
+          }
+          @if (check.status === 'non-compliant') {
+            <p class="hint">{{ t('editor.notExportable') }}</p>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+  }
+
+  <ng-template #granted let-refs>
+    @if (refs.length) {
+      <p>
+        <strong>{{ t('editor.grantedByAncestry') }}</strong>
+        @for (ref of refs; track ref) {
+          <span class="granted" [attr.data-granted]="ref"><mat-icon aria-hidden="true">lock</mat-icon>{{ nameOf(ref) }}</span>
+        }
+      </p>
+    }
+  </ng-template>
+
+  <ng-template #searchBox let-step>
+    <mat-form-field appearance="outline" class="grow" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label>{{ t('catalogue.search') }}</mat-label>
+      <input matInput [value]="$any(search())[step] ?? ''" (input)="setSearch(step, $any($event.target).value)" />
+    </mat-form-field>
+  </ng-template>
+
+  <ng-template #info let-element>
+    @if (element.description) {
+      <button matIconButton type="button" [attr.aria-label]="t('editor.describe', { name: element.name })" [attr.aria-expanded]="opened() === element.ref" (click)="toggleDescription(element.ref)">
+        <mat-icon>info</mat-icon>
+      </button>
+      @if (opened() === element.ref) {
+        @if (element.source === 'universe') {
+          <div class="description typed">{{ element.description }}</div>
+        } @else {
+          <div class="description" [innerHTML]="clean(element.description)"></div>
+        }
+      }
+    } @else {
+      <!-- Sans description : la place du bouton reste, pour l’alignement. -->
+      <span class="no-info" aria-hidden="true"></span>
+    }
+  </ng-template>
+</ng-container>

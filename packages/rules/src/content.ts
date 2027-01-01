@@ -70,10 +70,7 @@ const SKILL_DIE = /^@Skill\{([^}]+)\}\[system\.die\.sides\]$/;
 
 /** Les effets Foundry qui changent un type de dé ; les modificateurs de jet ne comptent pas. */
 function bonuses(effects: readonly Raw[]): Bonus[] {
-  return effects
-    .filter((effect) => !effect['disabled'])
-    .flatMap((effect) => (effect['changes'] ?? (effect['system'] as Raw | undefined)?.['changes'] ?? []) as Raw[])
-    .flatMap(({ key, value }): Bonus[] => {
+  return changes(effects).flatMap(({ key, value }): Bonus[] => {
       const attribute = ATTRIBUTE_DIE.exec(String(key))?.[1];
       const skill = SKILL_DIE.exec(String(key))?.[1];
       // Un type de dé vaut 2 faces. Les valeurs imposées (Taille minuscule) sont ignorées.
@@ -82,6 +79,36 @@ function bonuses(effects: readonly Raw[]): Bonus[] {
       if (attribute) return [{ trait: 'attribute', key: attribute, steps }];
       return skill ? [{ trait: 'skill', key: slug(skill), steps }] : [];
     });
+}
+
+export const STATS = ['pace', 'parry', 'toughness', 'armor', 'size'] as const;
+export type Stat = (typeof STATS)[number];
+export interface Modifier {
+  stat: Stat;
+  value: number;
+}
+
+const STAT_KEYS: Record<string, Stat> = {
+  'system.stats.parry.value': 'parry',
+  'system.stats.toughness.value': 'toughness',
+  'system.stats.toughness.armor': 'armor',
+  'system.stats.size': 'size',
+  'system.pace': 'pace',
+  'system.pace.ground': 'pace',
+};
+
+const changes = (effects: readonly Raw[]) =>
+  effects
+    .filter((effect) => !effect['disabled'])
+    .flatMap((effect) => (effect['changes'] ?? (effect['system'] as Raw | undefined)?.['changes'] ?? []) as Raw[]);
+
+/** Les effets qui changent une statistique dérivée d'un nombre entier. */
+function modifiers(effects: readonly Raw[]): Modifier[] {
+  return changes(effects).flatMap(({ key, value }): Modifier[] => {
+    const stat = STAT_KEYS[String(key)];
+    const amount = Number(value);
+    return stat && Number.isInteger(amount) && amount !== 0 ? [{ stat, value: amount }] : [];
+  });
 }
 
 /** Convertit un document d'un compendium Foundry ; `undefined` s'il ne concerne pas la création. */
@@ -95,6 +122,7 @@ export function toElement(source: Source, document: Raw, effects: readonly Raw[]
 
   const key = swid && swid !== 'none' ? swid : slug(name);
   if (isAutomatic(kind, key)) return undefined;
+  const changed = modifiers(effects);
 
   return {
     source,
@@ -103,10 +131,11 @@ export function toElement(source: Source, document: Raw, effects: readonly Raw[]
     foundryId: String(document['_id'] ?? ''),
     name,
     description: String(system['description'] ?? ''),
-    data:
-      kind === 'ancestry' || kind === 'ability'
-        ? { ...DATA[kind](system), bonuses: bonuses(effects) }
-        : DATA[kind](system),
+    data: {
+      ...DATA[kind](system),
+      ...((kind === 'ancestry' || kind === 'ability') && { bonuses: bonuses(effects) }),
+      ...(changed.length && { modifiers: changed }),
+    },
   };
 }
 

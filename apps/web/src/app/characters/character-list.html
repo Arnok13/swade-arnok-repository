@@ -1,0 +1,38 @@
+<ng-container *transloco="let t">
+  <a matButton routerLink="/universes"><mat-icon>arrow_back</mat-icon>{{ t('catalogue.back') }}</a>
+  <header>
+    @if (universe(); as current) {
+      <app-universe-logo [theme]="current.theme" [logo]="current.logo" />
+    }
+    <h2>{{ t('characters.title', { name: universe()?.name ?? '' }) }}</h2>
+    <a matButton="filled" routerLink="new" [queryParams]="{ kind: 'pc' }" data-action="new-pc">
+      <mat-icon>person_add</mat-icon>{{ t('characters.newPc') }}
+    </a>
+    <a matButton="outlined" routerLink="new" [queryParams]="{ kind: 'npc' }" data-action="new-npc">
+      <mat-icon>group_add</mat-icon>{{ t('characters.newNpc') }}
+    </a>
+  </header>
+
+  @for (code of errors(); track code) {
+    <p class="error" role="alert">{{ t('errors.' + code) }}</p>
+  }
+
+  @if (characters(); as all) {
+    @for (character of all; track character.id) {
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <span class="kind">{{ t('characters.kinds.' + character.kind) }}</span>
+          <a class="name" [routerLink]="character.id">{{ character.name }}</a>
+          <span class="details">{{ character.ancestry }} · {{ t('ranks.' + ranks[character.rank]) }}</span>
+          <app-status-badge [status]="character.status" />
+          <a matIconButton [routerLink]="character.id" [attr.aria-label]="t('common.edit')"><mat-icon>edit</mat-icon></a>
+          <button matIconButton type="button" data-action="delete" [attr.aria-label]="t('common.delete')" (click)="remove(character)">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </mat-card-content>
+      </mat-card>
+    } @empty {
+      <p class="hint">{{ t('characters.empty') }}</p>
+    }
+  }
+</ng-container>

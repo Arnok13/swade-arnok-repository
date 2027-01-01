@@ -20,6 +20,14 @@ export class UniverseApi {
     return id ? this.http.put<Universe>(`${URL}/${id}`, input) : this.http.post<Universe>(URL, input);
   }
 
+  setLogo(id: string, logo: string | null) {
+    return this.http.put<void>(`${URL}/${id}/logo`, { logo });
+  }
+
+  setBackground(id: string, image: string | null) {
+    return this.http.put<void>(`${URL}/${id}/background`, { image });
+  }
+
   remove(id: string) {
     return this.http.delete<void>(`${URL}/${id}`);
   }
