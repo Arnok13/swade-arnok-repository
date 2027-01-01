@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assess, type Anomaly } from './index.js';
+import { type Anomaly, anomalyId, assess } from './index.js';
 
 const error: Anomaly = { code: 'attributes.overspent', severity: 'error' };
 const warning: Anomaly = { code: 'edge.requirement', severity: 'warning' };
@@ -23,5 +23,25 @@ describe('assess', () => {
       exportable: true,
       anomalies: [{ ...error, severity: 'warning' }],
     });
+  });
+});
+
+describe('waivers', () => {
+  const missing = (points: number): Anomaly => ({ code: 'budget.overspent', severity: 'error', params: { points } });
+
+  it('still blocks while an error is not waived', () => {
+    const result = assess('pc', [missing(1), error], [anomalyId(missing(1))]);
+
+    expect(result).toMatchObject({ status: 'non-compliant', exportable: false });
+  });
+
+  it('no longer covers a gap which has changed', () => {
+    expect(assess('pc', [missing(3)], [anomalyId(missing(1))]).exportable).toBe(false);
+  });
+
+  it('names apart the same code about two elements', () => {
+    const banned = (ref: string): Anomaly => ({ code: 'element.banned', severity: 'error', params: { ref } });
+
+    expect(anomalyId(banned('edge:a'))).not.toBe(anomalyId(banned('edge:b')));
   });
 });

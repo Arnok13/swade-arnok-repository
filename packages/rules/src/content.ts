@@ -58,8 +58,34 @@ const DATA: Record<ElementKind, (system: Raw) => Raw> = {
   ability: (s) => ({ category: s['category'] ?? '' }),
 };
 
+/** Types de dé gagnés au départ sur un attribut ou une compétence. */
+export interface Bonus {
+  trait: 'attribute' | 'skill';
+  key: string;
+  steps: number;
+}
+
+const ATTRIBUTE_DIE = /^system\.attributes\.(\w+)\.die\.sides$/;
+const SKILL_DIE = /^@Skill\{([^}]+)\}\[system\.die\.sides\]$/;
+
+/** Les effets Foundry qui changent un type de dé ; les modificateurs de jet ne comptent pas. */
+function bonuses(effects: readonly Raw[]): Bonus[] {
+  return effects
+    .filter((effect) => !effect['disabled'])
+    .flatMap((effect) => (effect['changes'] ?? (effect['system'] as Raw | undefined)?.['changes'] ?? []) as Raw[])
+    .flatMap(({ key, value }): Bonus[] => {
+      const attribute = ATTRIBUTE_DIE.exec(String(key))?.[1];
+      const skill = SKILL_DIE.exec(String(key))?.[1];
+      // Un type de dé vaut 2 faces. Les valeurs imposées (Taille minuscule) sont ignorées.
+      const steps = Number(value) / 2;
+      if (!Number.isInteger(steps) || steps <= 0) return [];
+      if (attribute) return [{ trait: 'attribute', key: attribute, steps }];
+      return skill ? [{ trait: 'skill', key: slug(skill), steps }] : [];
+    });
+}
+
 /** Convertit un document d'un compendium Foundry ; `undefined` s'il ne concerne pas la création. */
-export function toElement(source: Source, document: Raw): GameElement | undefined {
+export function toElement(source: Source, document: Raw, effects: readonly Raw[] = []): GameElement | undefined {
   const kind = ELEMENT_KINDS.find((candidate) => candidate === document['type']);
   if (!kind) return undefined;
 
@@ -77,7 +103,10 @@ export function toElement(source: Source, document: Raw): GameElement | undefine
     foundryId: String(document['_id'] ?? ''),
     name,
     description: String(system['description'] ?? ''),
-    data: DATA[kind](system),
+    data:
+      kind === 'ancestry' || kind === 'ability'
+        ? { ...DATA[kind](system), bonuses: bonuses(effects) }
+        : DATA[kind](system),
   };
 }
 

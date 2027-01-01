@@ -108,6 +108,15 @@ function reject(anomalies: object[]): never {
 }
 
 function toElement(document: ElementRecord & { _id?: unknown }): StoredElement {
-  const { _id, source, kind, key, name, description, data } = document;
-  return { id: String(_id), source, kind, key, name, description: description ?? '', data: data ?? {} };
+  const { _id, foundryId, source, kind, key, name, description, data } = document;
+  return {
+    id: String(_id),
+    ...(foundryId && { foundryId }),
+    source,
+    kind,
+    key,
+    name,
+    description: description ?? '',
+    data: data ?? {},
+  };
 }

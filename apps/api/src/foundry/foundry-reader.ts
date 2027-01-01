@@ -73,9 +73,14 @@ export async function readElements(dataPath: string, source: Source): Promise<Ga
 async function readPack(directory: string, source: Source): Promise<GameElement[]> {
   const db = new ClassicLevel<string, Record<string, unknown>>(directory, { valueEncoding: 'json' });
   try {
-    // Les clés `!items!<id>` seulement : ni dossiers, ni effets.
+    // Les clés `!items!<id>`, et les effets `!items.effects!<item>.<effet>` qu'ils portent.
+    const effects = new Map<string, Record<string, unknown>[]>();
+    for (const [key, effect] of await db.iterator({ gte: '!items.effects!', lt: '!items.effects"' }).all()) {
+      const item = key.slice('!items.effects!'.length).split('.')[0]!;
+      effects.set(item, [...(effects.get(item) ?? []), effect]);
+    }
     const documents = await db.values({ gte: '!items!', lt: '!items"' }).all();
-    return documents.flatMap((document) => toElement(source, document) ?? []);
+    return documents.flatMap((document) => toElement(source, document, effects.get(String(document['_id']))) ?? []);
   } finally {
     await db.close();
   }

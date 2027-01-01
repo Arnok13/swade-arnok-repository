@@ -7,7 +7,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
-import { createFoundry } from './foundry-fixture.js';
+import { createFoundry, writeModule } from './foundry-fixture.js';
 
 describe('Foundry import', () => {
   let mongo: MongoMemoryServer;
@@ -72,8 +72,25 @@ describe('Foundry import', () => {
     expect(body.anomalies).toEqual([{ code, severity: 'error' }]);
   });
 
+  it('reads the bonuses carried by the effects of the compendiums', async () => {
+    const other = await createFoundry();
+    await writeModule(other, 'swade-scifi-companion', 'SF', [{ _id: 'anc0', name: 'Floaters', type: 'ancestry', system: {} }], {
+      anc0: [{ changes: [{ key: 'system.attributes.vigor.die.sides', value: 2, mode: 2 }] }],
+    });
+    await api().post('/api/foundry/import').send({ path: other, sources: ['scifi'] }).expect(200);
+
+    const { body: universe } = await api().post('/api/universes').send({ name: 'Floating', companions: ['scifi'] });
+    const { body } = await api().get(`/api/universes/${universe.id}/catalogue`);
+    const floaters = body.elements.find((element: { name: string }) => element.name === 'Floaters');
+    expect(floaters).toMatchObject({
+      foundryId: 'anc0',
+      data: { bonuses: [{ trait: 'attribute', key: 'vigor', steps: 1 }] },
+    });
+    await rm(other, { recursive: true, force: true });
+  });
+
   it('refuses a source whose module is not installed', async () => {
-    const { body } = await api().post('/api/foundry/import').send({ path: foundry, sources: ['scifi'] }).expect(400);
+    const { body } = await api().post('/api/foundry/import').send({ path: foundry, sources: ['fantasy'] }).expect(400);
 
     expect(body.anomalies[0].code).toBe('foundry.module.missing');
   });

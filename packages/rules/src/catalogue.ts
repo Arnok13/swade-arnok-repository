@@ -23,6 +23,8 @@ export interface Requirement {
 
 export interface StoredElement {
   id?: string;
+  /** Identifiant Foundry, cible des capacités accordées par une ascendance. */
+  foundryId?: string;
   source: GameElement['source'] | 'universe';
   kind: ElementKind;
   key: string;

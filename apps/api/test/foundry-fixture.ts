@@ -15,7 +15,13 @@ export async function createFoundry(edges = ['Sky Dancer']): Promise<string> {
   return root;
 }
 
-export async function writeModule(root: string, id: string, title: string, items: ({ _id: string } & Record<string, unknown>)[]) {
+export async function writeModule(
+  root: string,
+  id: string,
+  title: string,
+  items: ({ _id: string } & Record<string, unknown>)[],
+  effects: Record<string, object[]> = {},
+) {
   const directory = join(root, 'Data', 'modules', id);
   await mkdir(join(directory, 'packs'), { recursive: true });
   await writeFile(
@@ -25,5 +31,8 @@ export async function writeModule(root: string, id: string, title: string, items
   const db = new ClassicLevel<string, object>(join(directory, 'packs', 'items'), { valueEncoding: 'json' });
   for (const item of items) await db.put(`!items!${item._id}`, item);
   await db.put('!folders!f', { name: 'Folder' });
+  for (const [item, list] of Object.entries(effects)) {
+    for (const [index, effect] of list.entries()) await db.put(`!items.effects!${item}.${index}`, effect);
+  }
   await db.close();
 }

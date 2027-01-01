@@ -26,7 +26,7 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 
 1. Socle (fait).
 2. Univers : gestion, thèmes, compagnons, règles, import Foundry, catalogue, éléments propres et interdits (fait).
-3. Moteur de règles de création.
+3. Moteur de règles de création (fait).
 4. Personnages : assistant pas à pas.
 5. Duplication d'univers, avec ou sans personnages.
 
@@ -39,3 +39,7 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 - Catalogue : `resolveCatalogue` (base < compagnons < éléments propres) ; interdits = références `nature:clé` dans `universe.banned`, hors de `UniverseInput` pour qu'une modification de l'univers ne les efface pas.
 - `npm start` : l'API sert l'application compilée (port 4200). Le relais de `ng serve` bloque par moments les réponses de plusieurs centaines de Ko (Node 26.13, Vite 8.4.6) ; reproduit avec un serveur HTTP minimal, ce n'est pas notre code.
 - Versions : `elementRef` rapproche les versions d'un élément (ponctuation ; singulier ou pluriel pour les ascendances). Une seule est affichée ; le choix est dans `universe.versions`. La duplication d'univers devra copier `banned` et `versions`.
+- Moteur de création : `validateCharacter` (`packages/rules`) reçoit le personnage, le budget, le catalogue résolu et les capacités. PNJ : prérequis (et éléments interdits ou inconnus) en avertissements, aucun contrôle de points ni de rang. Une dérogation vise un écart précis, chiffres compris.
+- Bonus d'ascendance : effets Foundry sur les types de dé (ascendance et capacités accordées). Les armes naturelles ne sont pas importées .
+- Assistant de personnage (étape 4) : ne proposer que les éléments autorisés dans l'univers (PJ comme PNJ). L'avertissement ou l'erreur « interdit » ne concerne que les personnages existants après un changement des règles.
+- Pouvoirs et points de pouvoir de départ : lus dans la description de l'Atout Arcanes (`arcaneRules`), aucune valeur en dur. Il en va de même des pouvoirs imposés, de la liste autorisée et des lots des Mystic Powers, reconnus par le nom des pouvoirs du catalogue. Sans liste dans la description (livre de base, domaines du Clerc et du Druide), aucune restriction ; les pouvoirs créés pour l'univers sont toujours permis. Un pouvoir imposé ou fourni par un lot échappe au contrôle de rang. Les pouvoirs imposés sont attribués d'office (`CreationResult.powers.granted`, PJ et PNJ) : ils ne dépendent pas de `character.powers` et l'interface doit les afficher verrouillés.
