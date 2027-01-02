@@ -67,7 +67,27 @@
     "attributePoints": "Attribute points",
     "skillPoints": "Skill points",
     "freeEdges": "Free Edges",
-    "maxHindrancePoints": "Maximum Hindrance points"
+    "maxHindrancePoints": "Maximum Hindrance points",
+    "title": "Modifiers in play",
+    "conditional": "depending on circumstances",
+    "heading": "Effects in play",
+    "number": "Effect {{ number }}",
+    "add": "Add an effect",
+    "remove": "Remove effect {{ number }}",
+    "target": "Applies to",
+    "anySeverity": "Both",
+    "onlySometimes": "Only in some circumstances",
+    "note": "Circumstances (optional)",
+    "traits": {
+      "skill": "Skill",
+      "attribute": "Attribute",
+      "all": "All Trait rolls",
+      "attack": "Attack",
+      "damage": "Damage",
+      "bennies": "Bennies",
+      "running": "Running",
+      "soak": "Soak"
+    }
   },
   "errors": {
     "server": "The server is not responding. Check that the application is running.",
@@ -129,6 +149,9 @@
       },
       "ancestry": {
         "points": "The point total of the ancestry does not match the one of the universe."
+      },
+      "effect": {
+        "invalid": "An effect is incomplete: a target and a non-zero value (−10 to +10) are required."
       }
     },
     "character": {

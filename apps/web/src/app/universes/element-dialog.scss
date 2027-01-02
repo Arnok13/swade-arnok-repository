@@ -19,3 +19,15 @@ mat-dialog-content {
 .error {
   color: var(--mat-sys-error);
 }
+
+.effect {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0.5rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+
+  .amount {
+    flex: 0 0 6rem;
+  }
+}

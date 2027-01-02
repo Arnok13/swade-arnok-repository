@@ -83,9 +83,26 @@ function bonuses(effects: readonly Raw[]): Bonus[] {
 
 export const STATS = ['pace', 'parry', 'toughness', 'armor', 'size'] as const;
 export type Stat = (typeof STATS)[number];
-export interface Modifier {
-  stat: Stat;
+
+/** Ce qu'un effet peut modifier en dehors des statistiques : des jets, les Jetons, la course, l'Encaissement. */
+export const ROLL_TRAITS = ['skill', 'attribute', 'all', 'attack', 'damage', 'bennies', 'running', 'soak'] as const;
+export type RollTrait = (typeof ROLL_TRAITS)[number];
+
+export interface EffectTerms {
   value: number;
+  /** Ne vaut que pour cette gravité d'un Handicap. */
+  severity?: 'minor' | 'major';
+  /** Ne s'applique que selon les circonstances. */
+  conditional?: boolean;
+  note?: string;
+}
+export interface Modifier extends EffectTerms {
+  stat: Stat;
+}
+export interface RollModifier extends EffectTerms {
+  trait: RollTrait;
+  /** Compétence ou attribut visé. */
+  key?: string;
 }
 
 const STAT_KEYS: Record<string, Stat> = {
@@ -97,18 +114,65 @@ const STAT_KEYS: Record<string, Stat> = {
   'system.pace.ground': 'pace',
 };
 
-const changes = (effects: readonly Raw[]) =>
-  effects
-    .filter((effect) => !effect['disabled'])
-    .flatMap((effect) => (effect['changes'] ?? (effect['system'] as Raw | undefined)?.['changes'] ?? []) as Raw[]);
+const ROLL_KEYS: Record<string, { trait: RollTrait; key?: string }> = {
+  'system.stats.globalMods.trait': { trait: 'all' },
+  'system.stats.globalMods.attack': { trait: 'attack' },
+  'system.stats.globalMods.damage': { trait: 'damage' },
+  'system.stats.globalMods.vigor': { trait: 'attribute', key: 'vigor' },
+  'system.bennies.max': { trait: 'bennies' },
+  'system.pace.running.mod': { trait: 'running' },
+  'system.attributes.vigor.soakBonus': { trait: 'soak' },
+};
+const ATTRIBUTE_ROLL = /^system\.attributes\.(\w+)\.die\.modifier$/;
+const SKILL_ROLL = /^@Skill\{([^}]+)\}\[system\.die\.modifier\]$/;
 
-/** Les effets qui changent une statistique dérivée d'un nombre entier. */
-function modifiers(effects: readonly Raw[]): Modifier[] {
-  return changes(effects).flatMap(({ key, value }): Modifier[] => {
-    const stat = STAT_KEYS[String(key)];
-    const amount = Number(value);
-    return stat && Number.isInteger(amount) && amount !== 0 ? [{ stat, value: amount }] : [];
-  });
+function rollTarget(key: string): { trait: RollTrait; key?: string } | undefined {
+  const attribute = ATTRIBUTE_ROLL.exec(key)?.[1];
+  if (attribute) return { trait: 'attribute', key: attribute };
+  const skill = SKILL_ROLL.exec(key)?.[1];
+  return skill ? { trait: 'skill', key: slug(skill) } : ROLL_KEYS[key];
+}
+
+const changesOf = (effect: Raw): Raw[] =>
+  (effect['changes'] ?? (effect['system'] as Raw | undefined)?.['changes'] ?? []) as Raw[];
+const changes = (effects: readonly Raw[]) => effects.filter((effect) => !effect['disabled']).flatMap(changesOf);
+
+/** La gravité qu'un effet désigne : « Lent (Minor) », ou « Very Young » face à « Young ». */
+function variant(effect: Raw, element: string, effects: readonly Raw[]): EffectTerms['severity'] {
+  const name = String(effect['name'] ?? '');
+  const tagged = /\((minor|major)\)\s*$/i.exec(name)?.[1];
+  if (tagged) return tagged.toLowerCase() as EffectTerms['severity'];
+  const very = `Very ${element}`;
+  if (name === very) return 'major';
+  return name === element && effects.some((other) => other['name'] === very) ? 'minor' : undefined;
+}
+
+/**
+ * Les effets qui changent d'un nombre entier une statistique ou un jet. Ceux d'un Atout ou d'un
+ * Handicap sont lus même désactivés : variante d'une gravité, sinon effet de circonstance.
+ */
+function effectsOf(effects: readonly Raw[], element: string, optional: boolean) {
+  const modifiers: Modifier[] = [];
+  const rollModifiers: RollModifier[] = [];
+
+  for (const effect of effects) {
+    const disabled = !!effect['disabled'];
+    if (disabled && !optional) continue;
+    const severity = optional ? variant(effect, element, effects) : undefined;
+    const conditional =
+      (effect['system'] as Raw | undefined)?.['conditionalEffect'] === true || (disabled && !severity);
+
+    for (const { key, value } of changesOf(effect)) {
+      const amount = Number(value);
+      if (!Number.isInteger(amount) || amount === 0) continue;
+      const terms = { value: amount, ...(severity && { severity }), ...(conditional && { conditional }) };
+      const stat = STAT_KEYS[String(key)];
+      const target = rollTarget(String(key));
+      if (stat) modifiers.push({ stat, ...terms });
+      else if (target) rollModifiers.push({ ...target, ...terms });
+    }
+  }
+  return { modifiers, rollModifiers };
 }
 
 /** Convertit un document d'un compendium Foundry ; `undefined` s'il ne concerne pas la création. */
@@ -122,7 +186,7 @@ export function toElement(source: Source, document: Raw, effects: readonly Raw[]
 
   const key = swid && swid !== 'none' ? swid : slug(name);
   if (isAutomatic(kind, key)) return undefined;
-  const changed = modifiers(effects);
+  const { modifiers, rollModifiers } = effectsOf(effects, name, kind === 'edge' || kind === 'hindrance');
 
   return {
     source,
@@ -134,7 +198,8 @@ export function toElement(source: Source, document: Raw, effects: readonly Raw[]
     data: {
       ...DATA[kind](system),
       ...((kind === 'ancestry' || kind === 'ability') && { bonuses: bonuses(effects) }),
-      ...(changed.length && { modifiers: changed }),
+      ...(modifiers.length && { modifiers }),
+      ...(rollModifiers.length && { rollModifiers }),
     },
   };
 }

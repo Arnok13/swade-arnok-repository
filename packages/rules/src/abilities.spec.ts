@@ -92,7 +92,7 @@ describe('import', () => {
       { disabled: true, changes: [{ key: 'system.stats.parry.value', value: '1' }] },
     ];
 
-    expect(toElement('core', { _id: 'a', type: 'edge', name: 'Odd', system: {} }, effects)?.data['modifiers']).toEqual([
+    expect(toElement('core', { _id: 'a', type: 'ability', name: 'Odd', system: {} }, effects)?.data['modifiers']).toEqual([
       { stat: 'toughness', value: 1 },
       { stat: 'pace', value: -2 },
     ]);

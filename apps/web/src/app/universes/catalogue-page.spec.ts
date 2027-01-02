@@ -161,6 +161,19 @@ describe('CataloguePage', () => {
     await vi.waitFor(() => http.expectOne('/api/universes/7/catalogue').flush({ elements: [], abilities: [], missingSources: [] }));
   });
 
+  it('adds an effect to an edge of its own', async () => {
+    const { http, click, type } = await render();
+
+    await click('[data-action="add"]');
+    await type('[formcontrolname="name"]', 'Sprinter', document.body);
+    await click('[data-action="add-effect"]', document.body);
+    await type('[formcontrolname="value"]', '2', document.body);
+    await click('[data-action="save-element"]', document.body);
+
+    const request = http.expectOne({ method: 'POST', url: '/api/universes/7/elements' });
+    expect(request.request.body.data.modifiers).toEqual([{ stat: 'pace', value: 2 }]);
+  });
+
   it('only lets the own elements be changed, and shows their text as typed', async () => {
     const { fixture, http, page, click } = await render();
 

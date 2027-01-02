@@ -1,5 +1,5 @@
 import type { Anomaly } from './conformity.js';
-import { type ElementKind, type GameElement, isAutomatic, SOURCES, slug } from './content.js';
+import { type ElementKind, type GameElement, isAutomatic, ROLL_TRAITS, SOURCES, slug, STATS } from './content.js';
 import type { Companion } from './universe.js';
 
 /** Natures que le MJ consulte, ajoute et interdit ; les capacités suivent leur ascendance. */
@@ -146,10 +146,12 @@ const DATA: Record<CatalogueKind, (data: Raw, codes: Set<string>) => Raw> = {
     category: text(data['category']),
     isArcaneBackground: data['isArcaneBackground'] === true,
     requirements: list(data['requirements']).map((item) => requirement(record(item), codes)),
+    ...typedEffects(data, codes, false),
   }),
-  hindrance: ({ severity }, codes) => {
+  hindrance: (data, codes) => {
+    const { severity } = data;
     check(oneOf(SEVERITIES, severity), codes);
-    return { severity };
+    return { severity, ...typedEffects(data, codes, true) };
   },
   skill: ({ attribute, isCoreSkill }, codes) => {
     check(oneOf(ATTRIBUTES, attribute), codes);
@@ -164,6 +166,34 @@ const DATA: Record<CatalogueKind, (data: Raw, codes: Set<string>) => Raw> = {
     return { grants };
   },
 };
+
+/** Effets saisis pour un Atout ou un Handicap ; la gravité n'a de sens que pour ce dernier. */
+function typedEffects(data: Raw, codes: Set<string>, graded: boolean): Raw {
+  const parse = (items: unknown, target: (item: Raw) => [boolean, Raw]) =>
+    list(items).map((item) => {
+      const raw = record(item);
+      const { value, severity, conditional } = raw;
+      const note = text(raw['note']);
+      const [valid, result] = target(raw);
+      const amount = Number.isInteger(value) && value !== 0 && Math.abs(value as number) <= 10;
+      if (!valid || !amount || note.length > 120) codes.add('element.effect.invalid');
+      return {
+        ...result,
+        value,
+        ...(graded && (severity === 'minor' || severity === 'major') && { severity }),
+        ...(conditional === true && { conditional: true }),
+        ...(note && { note }),
+      };
+    });
+
+  const modifiers = parse(data['modifiers'], ({ stat }) => [oneOf(STATS, stat), { stat }]);
+  const rollModifiers = parse(data['rollModifiers'], ({ trait, key }) => {
+    const keyed = trait === 'skill' || trait === 'attribute';
+    const valid = trait === 'attribute' ? oneOf(ATTRIBUTES, key) : !keyed || !!text(key);
+    return [oneOf(ROLL_TRAITS, trait) && valid, { trait, ...(keyed && { key: text(key) }) }];
+  });
+  return { ...(modifiers.length && { modifiers }), ...(rollModifiers.length && { rollModifiers }) };
+}
 
 /** Capacité d'une ascendance composée : son coût, et le choix qu'elle porte. */
 function ancestryGrant({ name, cost, uuid, bonuses }: Raw, codes: Set<string>): Raw {

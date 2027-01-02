@@ -1,6 +1,6 @@
 import { ATTRIBUTES, type CatalogueElement, elementRef, type StoredElement } from './catalogue.js';
 import type { Attribute } from './character.js';
-import { type Bonus, type Modifier, slug } from './content.js';
+import { type Bonus, type Modifier, type RollModifier, slug } from './content.js';
 
 /** Ce qu'une ascendance change à la création. */
 export interface Traits {
@@ -13,9 +13,15 @@ export interface Traits {
   edges: string[];
   hindrances: string[];
   offersHeritage: boolean;
-  /** Effets sur les statistiques dérivées, hors Atouts et Handicaps, comptés à part. */
-  modifiers: Modifier[];
+  /** Gravité des Handicaps accordés, quand la capacité la précise. */
+  severities: Record<string, 'minor' | 'major'>;
+  /** Effets sur les statistiques et les jets, hors Atouts et Handicaps, comptés à part. */
+  modifiers: Sourced<Modifier>[];
+  rollModifiers: Sourced<RollModifier>[];
 }
+
+/** Un effet et le nom de ce qui le cause. */
+export type Sourced<T> = T & { source: string };
 
 interface Grant {
   name: string;
@@ -37,14 +43,16 @@ export function ancestryTraits(
     edges: [],
     hindrances: [],
     offersHeritage: false,
+    severities: {},
     modifiers: [],
+    rollModifiers: [],
   };
   if (!ancestry) return traits;
 
   const known = [...catalogue, ...abilities];
   const bonuses = [...bonusesOf(ancestry)];
 
-  /** Statistiques déjà portées par une capacité, un Atout ou un Handicap accordé. */
+  /** Statistiques et jets déjà portés par une capacité, un Atout ou un Handicap accordé. */
   const covered = new Set<string>();
 
   for (const { name, uuid, bonuses: chosen = [] } of (ancestry.data['grants'] ?? []) as Grant[]) {
@@ -64,11 +72,17 @@ export function ancestryTraits(
     if (found?.kind === 'ability') bonuses.push(...bonusesOf(found));
     const resolved = granted?.kind === 'edge' || granted?.kind === 'hindrance';
     // Ceux d'un Atout ou d'un Handicap s'appliquent déjà parce que le personnage le possède.
-    if (found?.kind === 'ability' && !resolved) traits.modifiers.push(...modifiersOf(found));
-    for (const { stat } of [...(granted ? modifiersOf(granted) : []), ...(found ? modifiersOf(found) : [])]) covered.add(stat);
+    if (found?.kind === 'ability' && !resolved) addEffects(traits, found);
+    for (const element of [granted, found]) {
+      if (element) for (const effect of [...modifiersOf(element), ...rollsOf(element)]) covered.add(targetOf(effect));
+    }
 
     if (granted?.kind === 'edge') traits.edges.push(elementRef('edge', granted.key));
-    if (granted?.kind === 'hindrance') traits.hindrances.push(elementRef('hindrance', granted.key));
+    if (granted?.kind === 'hindrance') {
+      const ref = elementRef('hindrance', granted.key);
+      traits.hindrances.push(ref);
+      if (/\((major|majeur)\)/i.test(name)) traits.severities[ref] = 'major';
+    }
     if (slug(name) === 'adaptable') traits.freeEdges += 1;
     if (slug(name) === 'heritage') traits.offersHeritage = true;
   }
@@ -77,7 +91,7 @@ export function ancestryTraits(
   if (traits.offersHeritage && heritage === 'agility') traits.attributes.agility += 1;
 
   // L'ascendance répète souvent les effets de ses capacités : on ne les compte qu'une fois.
-  traits.modifiers.push(...modifiersOf(ancestry).filter(({ stat }) => !covered.has(stat)));
+  addEffects(traits, ancestry, covered);
 
   for (const { trait, key, steps } of bonuses) {
     if (trait === 'attribute') {
@@ -92,3 +106,14 @@ export function ancestryTraits(
 
 export const bonusesOf = (element: StoredElement) => (element.data['bonuses'] ?? []) as Bonus[];
 export const modifiersOf = (element: StoredElement) => (element.data['modifiers'] ?? []) as Modifier[];
+export const rollsOf = (element: StoredElement) => (element.data['rollModifiers'] ?? []) as RollModifier[];
+
+const targetOf = (effect: Modifier | RollModifier): string =>
+  'stat' in effect ? effect.stat : `${effect.trait}:${effect.key ?? ''}`;
+
+export function addEffects(traits: Traits, element: StoredElement, except: ReadonlySet<string> = new Set()): void {
+  const sourced = <T extends Modifier | RollModifier>(effects: T[]) =>
+    effects.filter((effect) => !except.has(targetOf(effect))).map((effect) => ({ ...effect, source: element.name }));
+  traits.modifiers.push(...sourced(modifiersOf(element)));
+  traits.rollModifiers.push(...sourced(rollsOf(element)));
+}

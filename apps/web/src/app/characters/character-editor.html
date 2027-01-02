@@ -109,7 +109,7 @@
                   {{ element.name }}
                 </button>
                 <span class="summary">{{ summary(element, t) }}</span>
-                <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
+
               </div>
             }
             </div>
@@ -222,6 +222,9 @@
                 <button matIconButton type="button" data-action="inc" [attr.aria-label]="t('editor.increase')" [disabled]="!canStepAttribute(attribute, 1)" (click)="stepAttribute(attribute, 1)">
                   <mat-icon>add</mat-icon>
                 </button>
+                @if (rowMark('attribute', attribute); as mark) {
+                  <span class="modifier">{{ mark }}</span>
+                }
               </div>
             }
           </section>
@@ -242,6 +245,9 @@
                 <button matIconButton type="button" data-action="inc" [attr.aria-label]="t('editor.increase')" [disabled]="!canStepSkill(element.ref, 1)" (click)="stepSkill(element.ref, 1)">
                   <mat-icon>add</mat-icon>
                 </button>
+                @if (rowMark('skill', element.ref); as mark) {
+                  <span class="modifier">{{ mark }}</span>
+                }
                 <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
               </div>
             }
@@ -439,19 +445,31 @@
             </div>
             <p>
               @for (attribute of attributeNames; track attribute) {
-                <span class="granted"><strong>{{ t('attributes.' + attribute) }}</strong> {{ dieName(current.attributes[attribute]) }}</span>
+                <span class="granted"><strong>{{ t('attributes.' + attribute) }}</strong> {{ dieName(current.attributes[attribute]) }} {{ mark('attribute', attribute) }}</span>
               }
             </p>
             <p>
-              <span class="granted" data-stat="pace"><strong>{{ t('stats.pace') }}</strong> {{ check.stats.pace }}</span>
-              <span class="granted" data-stat="parry"><strong>{{ t('stats.parry') }}</strong> {{ check.stats.parry }}</span>
-              <span class="granted" data-stat="toughness"><strong>{{ t('stats.toughness') }}</strong> {{ check.stats.toughness }} ({{ check.stats.armor }})</span>
-              <span class="granted" data-stat="size"><strong>{{ t('stats.size') }}</strong> {{ check.stats.size }}</span>
+              <span class="granted" data-stat="pace"><strong>{{ t('stats.pace') }}</strong> {{ check.stats.pace }} {{ mark('pace') }}</span>
+              <span class="granted" data-stat="parry"><strong>{{ t('stats.parry') }}</strong> {{ check.stats.parry }} {{ mark('parry') }}</span>
+              <span class="granted" data-stat="toughness"><strong>{{ t('stats.toughness') }}</strong> {{ check.stats.toughness }} ({{ check.stats.armor }}) {{ mark('toughness') }}</span>
+              <span class="granted" data-stat="size"><strong>{{ t('stats.size') }}</strong> {{ check.stats.size }} {{ mark('size') }}</span>
             </p>
             @for (line of sheetLines; track line) {
               @if (recap[line]) {
                 <p><strong>{{ t('editor.steps.' + line) }} :</strong> {{ recap[line] }}</p>
               }
+            }
+            @if (effectLines().length) {
+              <h4>{{ t('effects.title') }}</h4>
+              <ul>
+                @for (effect of effectLines(); track $index) {
+                  <li data-effect>
+                    {{ traitLabel(effect) }} {{ effect.amount }} — {{ effect.source }}
+                    @if (effect.conditional) { ({{ t('effects.conditional') }}) }
+                    @if (effect.note) { : {{ effect.note }} }
+                  </li>
+                }
+              </ul>
             }
             @for (field of storyFields; track field) {
               <p class="story-text" [attr.data-story]="field"><strong>{{ t('editor.' + field) }} :</strong> {{ current[field].trim() ? current[field] : t('editor.blank') }}</p>

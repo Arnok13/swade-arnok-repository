@@ -18,7 +18,11 @@ import {
   RANKS,
   type Requirement,
   REQUIREMENT_TYPES,
+  ROLL_TRAITS,
+  type Modifier,
+  type RollModifier,
   SEVERITIES,
+  STATS,
 } from '@swade-repo/rules';
 import { errorCodes } from '../core/error-codes';
 import { AncestryBuilder, type BuilderSources, type Grant } from './ancestry-builder';
@@ -50,6 +54,22 @@ function requirementGroup({ type, selector, value, label }: Requirement) {
   return group;
 }
 
+function effectGroup(effect: Partial<Modifier & RollModifier>) {
+  const group = new FormGroup({
+    target: text(effect.stat ?? effect.trait),
+    key: text(effect.key),
+    value: new FormControl<number>(effect.value ?? 0, { nonNullable: true }),
+    severity: text(effect.severity),
+    conditional: new FormControl(effect.conditional === true, { nonNullable: true }),
+    note: text(effect.note),
+  });
+  // La compétence ou l'attribut choisi n'a pas de sens pour une autre cible.
+  group.controls.target.valueChanges.subscribe(() => group.controls.key.setValue(''));
+  return group;
+}
+
+const isStat = (target: string) => (STATS as readonly string[]).includes(target);
+
 @Component({
   imports: [
     AncestryBuilder,
@@ -76,6 +96,8 @@ export class ElementDialog {
   protected readonly ranks = RANKS;
   protected readonly severities = SEVERITIES;
   protected readonly requirementTypes = REQUIREMENT_TYPES;
+  protected readonly stats = STATS;
+  protected readonly rollTraits = ROLL_TRAITS;
   protected readonly errors = signal<string[]>([]);
   protected readonly saving = signal(false);
 
@@ -92,6 +114,12 @@ export class ElementDialog {
     category: text(this.initial['category']),
     isArcaneBackground: new FormControl(this.initial['isArcaneBackground'] === true, { nonNullable: true }),
     requirements: new FormArray(((this.initial['requirements'] ?? []) as Requirement[]).map(requirementGroup)),
+    effects: new FormArray(
+      [
+        ...((this.initial['modifiers'] ?? []) as Modifier[]),
+        ...((this.initial['rollModifiers'] ?? []) as RollModifier[]),
+      ].map(effectGroup),
+    ),
   });
 
   private readonly builder = viewChild(AncestryBuilder);
@@ -99,6 +127,11 @@ export class ElementDialog {
 
   protected addRequirement(): void {
     this.form.controls.requirements.push(requirementGroup({ type: 'rank', value: 0 }));
+  }
+
+  protected addEffect(): void {
+    // Un Handicap pénalise, un Atout avantage : la valeur proposée suit.
+    this.form.controls.effects.push(effectGroup({ stat: 'pace', value: this.data.kind === 'hindrance' ? -1 : 1 }));
   }
 
   protected save(): void {
@@ -111,6 +144,12 @@ export class ElementDialog {
         ...value,
         pp: Number(value.pp),
         grants: this.builder()?.grants() ?? [],
+        modifiers: value.effects
+          .filter(({ target }) => isStat(target))
+          .map(({ target, key: _key, value: amount, ...terms }) => ({ stat: target, value: Number(amount), ...terms })),
+        rollModifiers: value.effects
+          .filter(({ target }) => !isStat(target))
+          .map(({ target, value: amount, ...terms }) => ({ trait: target, value: Number(amount), ...terms })),
       },
     };
     // Le moteur ne retient que les champs propres à la nature de l'élément.

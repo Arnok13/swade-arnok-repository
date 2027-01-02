@@ -41,7 +41,7 @@ describe('CharacterEditor', () => {
     });
   });
 
-  async function render({ kind = 'pc', existing }: { kind?: string; existing?: Character } = {}) {
+  async function render({ kind = 'pc', existing, extra = [] }: { kind?: string; existing?: Character; extra?: CatalogueElement[] } = {}) {
     const spend = vi.spyOn(TestBed.inject(SpendConfirmer), 'confirm').mockResolvedValue(true);
     const fixture = TestBed.createComponent(CharacterEditor);
     fixture.componentRef.setInput('id', '7');
@@ -50,7 +50,7 @@ describe('CharacterEditor', () => {
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [] });
-    http.expectOne('/api/universes/7/catalogue').flush({ elements, abilities, missingSources: [] });
+    http.expectOne('/api/universes/7/catalogue').flush({ elements: [...elements, ...extra], abilities, missingSources: [] });
     if (existing) http.expectOne('/api/universes/7/characters/c1').flush({ id: 'c1', ...existing });
     await fixture.whenStable();
 
@@ -561,6 +561,41 @@ describe('CharacterEditor', () => {
 
     expect(find('[data-budget="attributes"]')).toBeNull();
     expect(find('[data-status="compliant"]')).not.toBeNull();
+  });
+
+  it('shows what hindrances change, at the chosen severity, and why', async () => {
+    const sluggish = element('hindrance', 'Sluggish', {
+      severity: 'either',
+      modifiers: [
+        { stat: 'pace', value: -1, severity: 'minor' },
+        { stat: 'pace', value: -2, severity: 'major' },
+      ],
+      rollModifiers: [
+        { trait: 'skill', key: 'stealth', value: -2, severity: 'major' },
+        { trait: 'attribute', key: 'agility', value: -1, conditional: true, note: 'dans la boue' },
+        { trait: 'bennies', value: 1 },
+      ],
+    });
+    const existing: Character = {
+      ...newCharacter('npc', 'Reg'),
+      hindrances: [{ ref: sluggish.ref, severity: 'major' }],
+      skills: [{ ref: 'skill:stealth', die: 6 }],
+    };
+
+    const { find, page, row } = await render({ kind: 'npc', existing, extra: [sluggish] });
+
+    expect(find('[data-stat="pace"]')!.textContent).toContain('4');
+    expect(find('[data-field="sheet"]')!.textContent).toContain('Stealth d6 (−2)');
+    expect(find('[data-field="sheet"]')!.textContent).toContain('Agilité d4 (selon circonstances)');
+    expect(find(row('skills', 'skill:stealth'))!.textContent).toContain('−2 (Sluggish)');
+    expect(find('[data-step="attributes"] [data-attribute="agility"]')!.textContent).toContain('selon circonstances (Sluggish)');
+    const lines = [...page.querySelectorAll('[data-effect]')].map((line) => line.textContent!.replace(/\s+/g, ' ').trim());
+    expect(lines).toEqual([
+      'Allure −2 — Sluggish',
+      'Stealth −2 — Sluggish',
+      'Agilité −1 — Sluggish (selon circonstances) : dans la boue',
+      'Jetons +1 — Sluggish',
+    ]);
   });
 
   it('asks before leaving with unsaved changes', async () => {

@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { type MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
   type Anomaly,
@@ -37,6 +38,9 @@ import {
   type StoredElement,
   type Universe,
   validateCharacter,
+  elementRef,
+  type InPlayEffect,
+  STATS,
 } from '@swade-repo/rules';
 import { forkJoin, of } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
@@ -58,6 +62,8 @@ type Step = 'identity' | 'hindrances' | 'attributes' | 'skills' | 'edges' | 'pow
 const GRANTABLE = /positive|negative|special abilit|ancestral/i;
 const abilityId = (ability: StoredElement) => (ability.foundryId ?? ability.id)!;
 
+/** Avec le signe moins typographique. */
+const signed = (value: number) => (value > 0 ? `+${value}` : `−${-value}`);
 const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const dieName = (die: number) => (die > 12 ? `d12+${die - 12}` : `d${die}`);
 
@@ -108,6 +114,8 @@ export class CharacterEditor implements OnInit {
   protected readonly storyFields = ['appearance', 'backstory'] as const;
   protected readonly storyMaxLength = STORY_MAX_LENGTH;
   protected readonly dieName = dieName;
+  /** Relu par les calculs qui traduisent, pour suivre un changement de langue. */
+  private readonly lang = toSignal(this.transloco.langChanges$);
   protected readonly abilityId = abilityId;
   protected readonly clean = cleanDescription;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -273,17 +281,69 @@ export class CharacterEditor implements OnInit {
           first.name.localeCompare(second.name, 'fr'),
       );
   });
+  /** « (−2) », « (selon circonstances) » : ce qui pèse sur une valeur de la fiche récapitulative. */
+  protected mark(trait: InPlayEffect['trait'], key?: string): string {
+    const { total, conditional } = this.bearing(trait, key);
+    // Les statistiques affichées comprennent déjà les effets permanents.
+    const fixed = (STATS as readonly string[]).includes(trait) ? 0 : total;
+    const parts = [
+      fixed && signed(fixed),
+      conditional.length && this.transloco.translate('effects.conditional'),
+    ].filter(Boolean);
+    return parts.length ? `(${parts.join(', ')})` : '';
+  }
+
+  /** La même chose sur la ligne d'un attribut ou d'une compétence, avec la cause. */
+  protected rowMark(trait: 'attribute' | 'skill', key: string): string {
+    const { total, fixed, conditional } = this.bearing(trait, key);
+    const sources = (effects: InPlayEffect[]) => [...new Set(effects.map(({ source }) => source))].join(', ');
+    return [
+      total && `${signed(total)} (${sources(fixed)})`,
+      conditional.length && `${this.transloco.translate('effects.conditional')} (${sources(conditional)})`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  /** Les effets d'une valeur ; `key` est un attribut ou une référence de compétence. */
+  private bearing(trait: InPlayEffect['trait'], key?: string) {
+    const effects = (this.result()?.effects ?? []).filter(
+      (effect) =>
+        effect.trait === trait &&
+        (trait === 'skill' ? elementRef('skill', effect.key!) === key : effect.key === key),
+    );
+    const fixed = effects.filter((effect) => !effect.conditional);
+    return {
+      fixed,
+      conditional: effects.filter((effect) => effect.conditional),
+      total: fixed.reduce((sum, { value }) => sum + value, 0),
+    };
+  }
+
+  /** Tout ce qui pèse sur le personnage, une ligne par effet. */
+  protected readonly effectLines = computed(() =>
+    (this.result()?.effects ?? []).map((effect) => ({ ...effect, amount: signed(effect.value) })),
+  );
+
+  protected traitLabel({ trait, key }: InPlayEffect): string {
+    if (trait === 'skill') return this.nameOf(elementRef('skill', key!));
+    if (trait === 'attribute') return this.transloco.translate(`attributes.${key}`);
+    const group = (STATS as readonly string[]).includes(trait) ? 'stats' : 'effects.traits';
+    return this.transloco.translate(`${group}.${trait}`);
+  }
+
   /** Récapitulatif de la fiche. */
   protected readonly sheet = computed(() => {
     const character = this.character();
     const result = this.result();
     if (!character || !result) return undefined;
+    this.lang();
     const names = (refs: string[]) => refs.map((ref) => this.nameOf(ref)).join(', ');
     const dice = { ...result.starts.skills, ...Object.fromEntries(character.skills.map(({ ref, die }) => [ref, die])) };
     const all = this.context()?.abilities ?? [];
     return {
       skills: Object.entries(dice)
-        .map(([ref, die]) => `${this.nameOf(ref)} ${dieName(die)}`)
+        .map(([ref, die]) => [`${this.nameOf(ref)} ${dieName(die)}`, this.mark('skill', ref)].filter(Boolean).join(' '))
         .sort((first, second) => first.localeCompare(second, 'fr'))
         .join(', '),
       hindrances: names([...result.traits.hindrances, ...character.hindrances.map(({ ref }) => ref)]),

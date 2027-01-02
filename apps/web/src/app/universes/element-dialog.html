@@ -120,6 +120,72 @@
         }
       }
 
+      @if (data.kind === 'edge' || data.kind === 'hindrance') {
+        <h3>{{ t('effects.heading') }}</h3>
+        <div formArrayName="effects">
+          @for (effect of form.controls.effects.controls; track effect; let e = $index) {
+            <fieldset class="effect" [formGroupName]="e">
+              <legend>{{ t('effects.number', { number: e + 1 }) }}</legend>
+              @let target = effect.controls.target.value;
+              <div class="row">
+                <mat-form-field>
+                  <mat-label>{{ t('effects.target') }}</mat-label>
+                  <mat-select formControlName="target">
+                    @for (stat of stats; track stat) {
+                      <mat-option [value]="stat">{{ t('stats.' + stat) }}</mat-option>
+                    }
+                    @for (trait of rollTraits; track trait) {
+                      <mat-option [value]="trait">{{ t('effects.traits.' + trait) }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                @if (target === 'skill' || target === 'attribute') {
+                  <mat-form-field>
+                    <mat-label>{{ t('effects.traits.' + target) }}</mat-label>
+                    <mat-select formControlName="key">
+                      @if (target === 'attribute') {
+                        @for (attribute of attributes; track attribute) {
+                          <mat-option [value]="attribute">{{ t('attributes.' + attribute) }}</mat-option>
+                        }
+                      } @else {
+                        @for (skill of data.skills; track $index) {
+                          <mat-option [value]="skill.key">{{ skill.name }}</mat-option>
+                        }
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                }
+                <mat-form-field class="amount">
+                  <mat-label>{{ t('element.value') }}</mat-label>
+                  <input matInput type="number" min="-10" max="10" formControlName="value" />
+                </mat-form-field>
+                @if (data.kind === 'hindrance') {
+                  <mat-form-field>
+                    <mat-label>{{ t('element.severity') }}</mat-label>
+                    <mat-select formControlName="severity">
+                      <mat-option value="">{{ t('effects.anySeverity') }}</mat-option>
+                      <mat-option value="minor">{{ t('severities.minor') }}</mat-option>
+                      <mat-option value="major">{{ t('severities.major') }}</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                }
+                <button matIconButton type="button" [attr.aria-label]="t('effects.remove', { number: e + 1 })" (click)="form.controls.effects.removeAt(e)">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+              <mat-checkbox formControlName="conditional">{{ t('effects.onlySometimes') }}</mat-checkbox>
+              <mat-form-field>
+                <mat-label>{{ t('effects.note') }}</mat-label>
+                <input matInput formControlName="note" maxlength="120" />
+              </mat-form-field>
+            </fieldset>
+          }
+        </div>
+        <button matButton type="button" data-action="add-effect" (click)="addEffect()">
+          <mat-icon>add</mat-icon>{{ t('effects.add') }}
+        </button>
+      }
+
       <mat-form-field>
         <mat-label>{{ t('element.description') }}</mat-label>
         <textarea matInput formControlName="description" rows="4"></textarea>

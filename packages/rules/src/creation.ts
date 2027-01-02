@@ -1,9 +1,9 @@
-import { ancestryTraits, bonusesOf, modifiersOf, type Traits } from './ancestry.js';
+import { addEffects, ancestryTraits, bonusesOf, modifiersOf, rollsOf, type Sourced, type Traits } from './ancestry.js';
 import { type ArcaneRules, arcaneRules } from './arcane.js';
 import { ATTRIBUTES, type CatalogueElement, elementRef, RANKS, type StoredElement } from './catalogue.js';
 import type { Attribute, Character } from './character.js';
 import { type Anomaly, assess, type Assessment } from './conformity.js';
-import { type Stat, STATS } from './content.js';
+import { type Modifier, type RollModifier, type RollTrait, type Stat, STATS } from './content.js';
 import { checkRequirements, type Holdings } from './requirements.js';
 import type { CreationBudget } from './universe.js';
 
@@ -24,6 +24,8 @@ export interface CreationResult extends Assessment {
   starts: { attributes: Character['attributes']; skills: Record<string, number> };
   /** Ce que possède le personnage, pour juger les prérequis d'un Atout proposé. */
   holdings: Holdings;
+  /** Effets qui pèsent sur le personnage, avec leur cause. */
+  effects: InPlayEffect[];
   /** Statistiques dérivées, sans équipement. `toughness` comprend l'armure naturelle. */
   stats: Record<Stat, number>;
   points: {
@@ -70,7 +72,7 @@ export function validateCharacter(character: Character, context: CreationContext
       continue;
     }
     if (isPlayer) prerequisites.push(error('ability.not-allowed', { name: ability.name }));
-    traits.modifiers.push(...modifiersOf(ability));
+    addEffects(traits, ability);
     for (const { trait, key, steps } of bonusesOf(ability)) {
       if (trait === 'attribute') traits.attributes[key as Attribute] += steps;
       else traits.skills[elementRef('skill', key)] = (traits.skills[elementRef('skill', key)] ?? 0) + steps;
@@ -195,6 +197,8 @@ export function validateCharacter(character: Character, context: CreationContext
     if (points > 0) creation.push(warning(code, { points }));
   }
 
+  const effects = effectsInPlay(character, traits, holdings, catalogue);
+
   return {
     ...assess(character.kind, isPlayer ? [...prerequisites, ...creation] : prerequisites, character.waivers),
     traits: { ...traits, skills: startingDice(traits, catalogue, startOf) },
@@ -206,13 +210,8 @@ export function validateCharacter(character: Character, context: CreationContext
       skills: startSkills,
     },
     holdings,
-    stats: derivedStats(character, dice, [
-      ...traits.modifiers,
-      ...[...new Set([...holdings.edges, ...holdings.hindrances])].flatMap((ref) => {
-        const element = catalogue.get(ref);
-        return element ? modifiersOf(element) : [];
-      }),
-    ]),
+    effects,
+    stats: derivedStats(character, dice, effects),
     points: {
       attributes: { spent: attributeSpent, budget: context.budget.attributePoints },
       skills: { spent: skillSpent, budget: context.budget.skillPoints },
@@ -222,14 +221,56 @@ export function validateCharacter(character: Character, context: CreationContext
   };
 }
 
+/** Effet qui pèse sur ce personnage, à la gravité qu'il a choisie. */
+export interface InPlayEffect {
+  trait: Stat | RollTrait;
+  key?: string;
+  value: number;
+  conditional: boolean;
+  note?: string;
+  source: string;
+}
+
+function effectsInPlay(
+  character: Character,
+  traits: Traits,
+  holdings: Holdings,
+  catalogue: ReadonlyMap<string, CatalogueElement>,
+): InPlayEffect[] {
+  const inPlay = ({ value, conditional = false, note, source, ...effect }: Sourced<Modifier | RollModifier>): InPlayEffect => ({
+    ...('stat' in effect ? { trait: effect.stat } : { trait: effect.trait, ...(effect.key && { key: effect.key }) }),
+    value,
+    conditional,
+    ...(note && { note }),
+    source,
+  });
+
+  const held = [...new Set([...holdings.edges, ...holdings.hindrances])].flatMap((ref) => {
+    const element = catalogue.get(ref);
+    if (!element) return [];
+    const severity =
+      character.hindrances.find((hindrance) => hindrance.ref === ref)?.severity ??
+      traits.severities[ref] ??
+      (element.data['severity'] === 'major' ? 'major' : 'minor');
+    return [...modifiersOf(element), ...rollsOf(element)]
+      .filter((effect) => !effect.severity || effect.severity === severity)
+      .map((effect) => inPlay({ ...effect, source: element.name }));
+  });
+
+  return [...held, ...[...traits.modifiers, ...traits.rollModifiers].map(inPlay)];
+}
+
 /** Allure 6 ; Parade 2 + la moitié de Combat ; Résistance 2 + la moitié de Vigueur, Taille et armure. */
 function derivedStats(
   character: Character,
   skills: ReadonlyMap<string, number>,
-  changes: { stat: Stat; value: number }[],
+  effects: InPlayEffect[],
 ): Record<Stat, number> {
   const total = Object.fromEntries(
-    STATS.map((stat) => [stat, changes.filter((change) => change.stat === stat).reduce((sum, { value }) => sum + value, 0)]),
+    STATS.map((stat) => [
+      stat,
+      effects.filter((effect) => effect.trait === stat && !effect.conditional).reduce((sum, { value }) => sum + value, 0),
+    ]),
   ) as Record<Stat, number>;
   const half = (die: number | undefined) => Math.floor((die ?? 0) / 2);
 

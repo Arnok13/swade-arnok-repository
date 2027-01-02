@@ -67,7 +67,27 @@
     "attributePoints": "Points d’attributs",
     "skillPoints": "Points de compétences",
     "freeEdges": "Atouts gratuits",
-    "maxHindrancePoints": "Maximum de points de Handicaps"
+    "maxHindrancePoints": "Maximum de points de Handicaps",
+    "title": "Modificateurs en jeu",
+    "conditional": "selon circonstances",
+    "heading": "Effets en jeu",
+    "number": "Effet {{ number }}",
+    "add": "Ajouter un effet",
+    "remove": "Supprimer l’effet {{ number }}",
+    "target": "Porte sur",
+    "anySeverity": "Les deux",
+    "onlySometimes": "Seulement selon les circonstances",
+    "note": "Circonstances (facultatif)",
+    "traits": {
+      "skill": "Compétence",
+      "attribute": "Attribut",
+      "all": "Tous les jets de Trait",
+      "attack": "Attaque",
+      "damage": "Dégâts",
+      "bennies": "Jetons",
+      "running": "Course",
+      "soak": "Encaissement"
+    }
   },
   "errors": {
     "server": "Le serveur ne répond pas. Vérifiez que l’application est bien lancée.",
@@ -129,6 +149,9 @@
       },
       "ancestry": {
         "points": "Le total de points de l’ascendance ne correspond pas à celui de l’univers."
+      },
+      "effect": {
+        "invalid": "Un effet est incomplet : cible et valeur non nulle (de −10 à +10) sont nécessaires."
       }
     },
     "character": {
