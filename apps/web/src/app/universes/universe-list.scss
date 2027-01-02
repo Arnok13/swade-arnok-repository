@@ -20,8 +20,11 @@ mat-card-actions {
   row-gap: 0.25rem;
 }
 
-.spacer {
-  flex: 1;
+// Gestion de l’univers sur sa propre ligne : les trois boutons ne se séparent jamais.
+.manage {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: flex-end;
 }
 
 mat-card[data-theme] {

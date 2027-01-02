@@ -29,7 +29,7 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 2. Univers : gestion, thèmes, compagnons, règles, import Foundry, catalogue, éléments propres et interdits (fait).
 3. Moteur de règles de création (fait).
 4. Personnages : assistant pas à pas (fait).
-5. Duplication d'univers, avec ou sans personnages.
+5. Duplication d'univers, avec ou sans personnages (fait).
 
 ## Repères
 
@@ -55,3 +55,4 @@ Dépôt local de personnages SWADE par univers, pour les MJ. Langue de travail :
 - Nom et occupation (`occupation`, 80 caractères) se saisissent à l’étape Identité ; la barre fixe les affiche, et enregistrer sans nom ramène au champ.
 - Portrait facultatif (`portrait`, image en `data:` dans la fiche, réduite à 600 px) ; à conserver lors de la duplication.
 - Statut affiché (`displayStatus`) : « Incomplet » tant qu'il reste des points ou le nom à saisir ; une fiche de PJ incomplète s’enregistre mais n’est pas exportable.
+- Duplication (`POST /api/universes/:id/duplicate`) : copie réglages, interdits, versions, images, éléments propres et, à la demande, les fiches. Tout nouveau contenu lié à un univers doit y être ajouté.

@@ -10,6 +10,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import type { Universe } from '@swade-repo/rules';
 import { errorCodes } from '../core/error-codes';
 import { ConfirmDelete } from './confirm-delete';
+import { DuplicateUniverse } from './duplicate-universe';
 import { UniverseApi } from './universe-api';
 import { UniverseLogo } from './universe-logo';
 
@@ -30,6 +31,16 @@ export class UniverseList {
       next: (universes) => this.universes.set(universes),
       error: (error: HttpErrorResponse) => this.errors.set(errorCodes(error)),
     });
+  }
+
+  protected duplicate(source: Universe): void {
+    this.dialog
+      .open<DuplicateUniverse, Universe, Universe>(DuplicateUniverse, { data: source, width: '28rem' })
+      .afterClosed()
+      .subscribe((copy) => {
+        if (!copy) return;
+        this.universes.update((all) => [...(all ?? []), copy].sort((a, b) => a.name.localeCompare(b.name, 'fr')));
+      });
   }
 
   protected remove({ id, name }: Universe): void {

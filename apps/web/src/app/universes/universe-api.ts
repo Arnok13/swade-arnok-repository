@@ -28,6 +28,10 @@ export class UniverseApi {
     return this.http.put<void>(`${URL}/${id}/background`, { image });
   }
 
+  duplicate(id: string, name: string, characters: boolean) {
+    return this.http.post<Universe>(`${URL}/${id}/duplicate`, { name, characters });
+  }
+
   remove(id: string) {
     return this.http.delete<void>(`${URL}/${id}`);
   }

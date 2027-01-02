@@ -18,21 +18,25 @@
             <mat-card-subtitle>{{ t('themes.' + universe.theme) }}</mat-card-subtitle>
           </mat-card-header>
           <mat-card-content>
-            <p>{{ universe.description }}</p>
             <mat-chip-set>
               @for (companion of universe.companions; track companion) {
                 <mat-chip>{{ t('companions.' + companion) }}</mat-chip>
               }
             </mat-chip-set>
+            <p>{{ universe.description }}</p>
           </mat-card-content>
           <mat-card-actions>
             <a matButton [routerLink]="[universe.id, 'characters']"><mat-icon>groups</mat-icon>{{ t('characters.open') }}</a>
             <a matButton [routerLink]="[universe.id, 'catalogue']"><mat-icon>menu_book</mat-icon>{{ t('catalogue.open') }}</a>
-            <span class="spacer"></span>
+            <div class="manage">
             <a matIconButton [routerLink]="universe.id" [attr.aria-label]="t('common.edit')" [title]="t('common.edit')"><mat-icon>edit</mat-icon></a>
+            <button matIconButton type="button" data-action="duplicate" [attr.aria-label]="t('universes.duplicate') + ' : ' + universe.name" [title]="t('universes.duplicate')" (click)="duplicate(universe)">
+              <mat-icon>content_copy</mat-icon>
+            </button>
             <button matIconButton type="button" data-action="delete" [attr.aria-label]="t('common.delete')" [title]="t('common.delete')" (click)="remove(universe)">
               <mat-icon>delete</mat-icon>
             </button>
+            </div>
           </mat-card-actions>
         </mat-card>
       } @empty {

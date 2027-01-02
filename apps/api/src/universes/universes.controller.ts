@@ -25,6 +25,11 @@ export class UniversesController {
     return this.universes.update(id, body);
   }
 
+  @Post(':id/duplicate')
+  duplicate(@Param('id') id: string, @Body() body: unknown) {
+    return this.universes.duplicate(id, body);
+  }
+
   @Put(':id/logo')
   @HttpCode(204)
   logo(@Param('id') id: string, @Body() body: { logo?: unknown }) {

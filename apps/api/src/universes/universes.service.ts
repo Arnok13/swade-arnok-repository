@@ -44,6 +44,34 @@ export class UniversesService implements OnModuleInit {
     return toUniverse(found(document));
   }
 
+  /**
+   * Copie un univers : règles, interdits, versions, images et éléments propres. Les personnages,
+   * à la demande, se réfèrent aux éléments par leur clé : leurs fiches se copient telles quelles.
+   */
+  async duplicate(id: string, body: unknown): Promise<Universe> {
+    const original = found(await this.universes.findById(checked(id)).select('+background'));
+    const { name, characters } = (body ?? {}) as { name?: unknown; characters?: unknown };
+    const { _id, __v, createdAt, updatedAt, ...settings } = original.toObject() as unknown as Record<string, unknown>;
+    // Seul le nom est saisi : le reste a été validé à l'enregistrement de l'original.
+    const { name: accepted } = parsed({ ...settings, name });
+    const copy = await unique(() => this.universes.create({ ...settings, name: accepted }));
+
+    try {
+      const universeId = copy.id as string;
+      const elements = await this.elements.find({ universeId: id }).lean();
+      await this.elements.insertMany(elements.map(({ _id, ...element }) => ({ ...element, universeId })));
+      if (characters === true) {
+        const sheets = await this.characters.find({ universeId: id }).lean();
+        await this.characters.insertMany(sheets.map(({ sheet }) => ({ universeId, sheet })));
+      }
+    } catch (error) {
+      // Pas de transaction sur un serveur seul : on ne laisse pas une copie à moitié faite.
+      await this.remove(copy.id as string);
+      throw error;
+    }
+    return toUniverse(copy);
+  }
+
   async setLogo(id: string, logo: unknown): Promise<void> {
     if (logo !== null && !isLogo(logo)) {
       throw new BadRequestException({ anomalies: [{ code: 'universe.logo.invalid', severity: 'error' }] });

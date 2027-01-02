@@ -38,7 +38,12 @@
     "deleteWarning": "Its characters and own elements will be deleted too.",
     "chooseBackground": "Choose a background picture",
     "removeBackground": "Remove the background picture",
-    "ancestryPoints": "Point total of an ancestry"
+    "ancestryPoints": "Point total of an ancestry",
+    "duplicate": "Duplicate",
+    "duplicateTitle": "Duplicate “{{ name }}”",
+    "copyName": "Name of the copy",
+    "copyOf": "{{ name }} (copy)",
+    "copyCharacters": "Copy the characters too"
   },
   "common": {
     "save": "Save",

@@ -71,6 +71,52 @@ describe('UniverseList', () => {
     expect(page.querySelector('mat-card[data-theme="fantasy"]')).toBeNull();
   });
 
+  it('keeps the edit, duplicate and delete buttons together', async () => {
+    const { page } = await render([ferremont]);
+
+    expect(page.querySelectorAll('mat-card-actions .manage > *')).toHaveLength(3);
+  });
+
+  it('puts the companions above the description, at the same height on every card', async () => {
+    const { page } = await render([ferremont]);
+
+    expect(page.querySelector('mat-card-content')!.firstElementChild!.tagName).toBe('MAT-CHIP-SET');
+  });
+
+  it('duplicates a universe, with or without its characters', async () => {
+    const { fixture, http, page } = await render([ferremont]);
+
+    click(page, 'duplicate');
+    await fixture.whenStable();
+    const name = document.querySelector<HTMLInputElement>('[data-field="copy-name"] input')!;
+    expect(name.value).toBe('Ferremont (copie)');
+    document.querySelector<HTMLInputElement>('[data-field="copy-characters"] input')!.click();
+    await fixture.whenStable();
+    click(document.body, 'copy');
+
+    const request = http.expectOne({ method: 'POST', url: '/api/universes/1/duplicate' });
+    expect(request.request.body).toEqual({ name: 'Ferremont (copie)', characters: true });
+    request.flush({ ...ferremont, id: '2', name: 'Ferremont (copie)' });
+    await fixture.whenStable();
+
+    await vi.waitFor(() => expect(page.querySelectorAll('mat-card[data-theme]')).toHaveLength(2));
+  });
+
+  it('keeps the dialog open when the name is taken', async () => {
+    const { fixture, http, page } = await render([ferremont]);
+
+    click(page, 'duplicate');
+    await fixture.whenStable();
+    click(document.body, 'copy');
+    http
+      .expectOne('/api/universes/1/duplicate')
+      .flush({ anomalies: [{ code: 'universe.name.taken' }] }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(document.querySelector('mat-dialog-container [role="alert"]')).not.toBeNull();
+    document.querySelector<HTMLElement>('mat-dialog-container [mat-dialog-close]')!.click();
+  });
+
   it('reports an unreachable server', async () => {
     const fixture = TestBed.createComponent(UniverseList);
     fixture.detectChanges();

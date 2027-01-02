@@ -38,7 +38,12 @@
     "deleteWarning": "Ses personnages et ses éléments propres le seront aussi.",
     "chooseBackground": "Choisir une image de fond",
     "removeBackground": "Retirer l’image de fond",
-    "ancestryPoints": "Total de points d’une ascendance"
+    "ancestryPoints": "Total de points d’une ascendance",
+    "duplicate": "Dupliquer",
+    "duplicateTitle": "Dupliquer « {{ name }} »",
+    "copyName": "Nom de la copie",
+    "copyOf": "{{ name }} (copie)",
+    "copyCharacters": "Copier aussi les personnages"
   },
   "common": {
     "save": "Enregistrer",

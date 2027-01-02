@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { newCharacter } from '@swade-repo/rules';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -114,6 +115,52 @@ describe('/api/universes', () => {
 
     const { body } = await api().get('/api/universes').expect(200);
     expect(body.map((universe: { name: string }) => universe.name)).toEqual(['Élysée', 'Ferremont', 'orth']);
+  });
+
+  describe('duplication', () => {
+    const image = 'data:image/png;base64,QUJD';
+    let original: string;
+    const duplicate = (body: object, id = original) => api().post(`/api/universes/${id}/duplicate`).send(body);
+    const catalogue = async (id: string) => (await api().get(`/api/universes/${id}/catalogue`).expect(200)).body.elements;
+    const characters = async (id: string) => (await api().get(`/api/universes/${id}/characters`).expect(200)).body;
+
+    beforeAll(async () => {
+      original = (await api().post('/api/universes').send({ ...ferremont, name: 'Source', ancestryPoints: 3 })).body.id;
+      const url = `/api/universes/${original}`;
+      await api().put(`${url}/logo`).send({ logo: image }).expect(204);
+      await api().put(`${url}/background`).send({ image }).expect(204);
+      await api().post(`${url}/elements`).send({ kind: 'edge', name: 'Veilleur' }).expect(201);
+      await api().put(`${url}/bans`).send({ ref: 'edge:brave', banned: true }).expect(204);
+      await api().put(`${url}/versions`).send({ ref: 'edge:brave', source: 'core' }).expect(204);
+      await api().post(`${url}/characters`).send({ ...newCharacter('pc', 'Riko'), portrait: image }).expect(201);
+    });
+
+    it('copies the universe, its rules, images and own elements, without the characters', async () => {
+      const { body: copy } = await duplicate({ name: ' Copie ', characters: false }).expect(201);
+      const { body: source } = await api().get(`/api/universes/${original}`);
+
+      expect(copy).toEqual({ ...source, id: copy.id, name: 'Copie', background: expect.stringContaining(copy.id) });
+      expect(await catalogue(copy.id)).toEqual([expect.objectContaining({ name: 'Veilleur', source: 'universe' })]);
+      expect(await characters(copy.id)).toEqual([]);
+      await api().get(`/api/universes/${copy.id}/background`).expect(200);
+    });
+
+    it('copies the characters on demand, and leaves the original alone', async () => {
+      const { body: copy } = await duplicate({ name: 'Avec personnages', characters: true }).expect(201);
+      const [riko] = await characters(copy.id);
+
+      expect(riko.name).toBe('Riko');
+      expect((await api().get(`/api/universes/${copy.id}/characters/${riko.id}`)).body.portrait).toBe(image);
+      await api().delete(`/api/universes/${copy.id}`).expect(204);
+      expect(await characters(original)).toHaveLength(1);
+      expect(await catalogue(original)).toHaveLength(1);
+    });
+
+    it('refuses a missing or taken name, and an unknown universe', async () => {
+      await duplicate({ name: ' ' }).expect(400);
+      await duplicate({ name: 'source' }).expect(409);
+      await duplicate({ name: 'Autre' }, '000000000000000000000000').expect(404);
+    });
   });
 
   it('rejects an invalid universe with translatable codes', async () => {
