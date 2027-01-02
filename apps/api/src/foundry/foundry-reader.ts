@@ -3,6 +3,7 @@ import {
   applyAbilityValues,
   type ElementCounts,
   type ElementSource,
+  type FoundryDocument,
   type FoundryScan,
   isPackSource,
   type PackSource,
@@ -70,11 +71,14 @@ export async function findModules(dataPath: string): Promise<FoundryModule[]> {
   return modules;
 }
 
+/** L'élément, et son document d'origine, gardé pour l'export vers Foundry. */
+export type ImportedElement = GameElement & { original?: FoundryDocument };
+
 /** Lit une copie des compendiums : l'installation Foundry n'est jamais ouverte en écriture. */
-export async function readElements(dataPath: string, source: Source): Promise<GameElement[]> {
+export async function readElements(dataPath: string, source: Source): Promise<ImportedElement[]> {
   const moduleDirectory = resolve(dataPath, 'modules', FOUNDRY_MODULES[source]);
   const packs = (await readManifest(dataPath, source))?.packs ?? [];
-  const elements: GameElement[] = [];
+  const elements: ImportedElement[] = [];
   /** Coûts des capacités d'ascendance, donnés par les tableaux des journaux de règles. */
   const values: AbilityValue[] = [];
 
@@ -112,12 +116,12 @@ export async function findPacks(dataPath: string): Promise<FoundryScan['packs']>
 export async function readWorldPack(
   dataPath: string,
   source: PackSource,
-): Promise<{ world: string; title: string; elements: GameElement[] } | undefined> {
+): Promise<{ world: string; title: string; elements: ImportedElement[] } | undefined> {
   const world = source.slice('world:'.length).split('/')[0]!;
   const pack = (await worldPacks(dataPath, world)).find((candidate) => candidate.source === source);
   if (!pack) return undefined;
 
-  let elements: GameElement[] = [];
+  let elements: ImportedElement[] = [];
   await withCopies(async (copyOf) => {
     const copy = await copyOf(pack.directory, pack.path);
     if (copy) elements = await readPack(copy, source);
@@ -187,10 +191,13 @@ async function readPack(directory: string, source: ElementSource): Promise<GameE
       effects.set(item, [...(effects.get(item) ?? []), effect]);
     }
     const documents = await db.values({ gte: '!items!', lt: '!items"' }).all();
-    return documents.flatMap((document) =>
+    return documents.flatMap((document): ImportedElement[] => {
       // Les « #[CF_tempEntity] » sont des restes du module Compendium Folders.
-      String(document['name']).startsWith('#[CF_') ? [] : (toElement(source, document, effects.get(String(document['_id']))) ?? []),
-    );
+      if (String(document['name']).startsWith('#[CF_')) return [];
+      const own = effects.get(String(document['_id'])) ?? [];
+      const element = toElement(source, document, own);
+      return element ? [{ ...element, original: { document, effects: own } }] : [];
+    });
   } finally {
     await db.close();
   }

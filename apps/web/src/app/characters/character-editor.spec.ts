@@ -8,6 +8,7 @@ import { provideRouter } from '@angular/router';
 import { type CatalogueElement, type Character, elementRef, newCharacter } from '@swade-repo/rules';
 import { provideTranslocoTesting } from '../testing/transloco-testing';
 import { CharacterEditor } from './character-editor';
+import { FileDownload } from './file-download';
 import { SpendConfirmer } from './spend-confirmer';
 
 const element = (kind: CatalogueElement['kind'], name: string, data: Record<string, unknown> = {}, more: Partial<CatalogueElement> = {}): CatalogueElement => {
@@ -596,6 +597,21 @@ describe('CharacterEditor', () => {
       'Agilité −1 — Sluggish (selon circonstances) : dans la boue',
       'Jetons +1 — Sluggish',
     ]);
+  });
+
+  it('exports only a saved and finished sheet', async () => {
+    const download = vi.spyOn(TestBed.inject(FileDownload), 'json').mockImplementation(() => undefined);
+    const { fixture, http, find, click, name } = await render({ kind: 'npc', existing: newCharacter('npc', 'Élie') });
+
+    await click('[data-action="export-foundry"]');
+    http.expectOne('/api/universes/7/characters/c1/foundry').flush({ name: 'Élie' });
+    await fixture.whenStable();
+    expect(download).toHaveBeenCalledWith('elie.json', { name: 'Élie' });
+    expect(find('[data-action="export-pdf"]')!.getAttribute('href')).toBe('/universes/7/characters/c1/print');
+
+    await name('Reg');
+    expect(find('[data-action="export-foundry"]')).toBeNull();
+    expect(find('[data-field="export-hint"]')).not.toBeNull();
   });
 
   it('asks before leaving with unsaved changes', async () => {

@@ -352,3 +352,38 @@ describe('CataloguePage with a personal compendium', () => {
     expect([...page.querySelectorAll('.element-name')].map((node) => node.textContent?.trim())).toEqual(['Exorcist']);
   });
 });
+
+describe('CataloguePage bottom bar', () => {
+  it('goes back to the top, or on to the next nature, the first one after the last', async () => {
+    TestBed.configureTestingModule({
+      imports: [CataloguePage, provideTranslocoTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(CataloguePage);
+    fixture.componentRef.setInput('id', '7');
+    const http = TestBed.inject(HttpTestingController);
+    const scrolled = vi.fn();
+    (fixture.nativeElement as HTMLElement).scrollIntoView = scrolled;
+    fixture.detectChanges();
+    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [] });
+    http.expectOne('/api/universes/7/catalogue').flush({ elements: [element('Brave')], abilities: [], missingSources: [] });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const click = async (action: string) => {
+      page.querySelector<HTMLElement>(`[data-action="${action}"]`)!.click();
+      await fixture.whenStable();
+    };
+    const active = () => page.querySelector('[data-kind][aria-selected="true"]')?.getAttribute('data-kind');
+
+    await click('top');
+    expect(scrolled).toHaveBeenCalledTimes(1);
+
+    expect(page.querySelector('[data-action="next-kind"]')!.textContent).toContain('Pouvoirs');
+    await click('next-kind');
+    expect(active()).toBe('power');
+    expect(page.querySelector('[data-action="next-kind"]')!.textContent).toContain('Ascendances');
+    await click('next-kind');
+    expect(active()).toBe('ancestry');
+    expect(scrolled).toHaveBeenCalledTimes(3);
+  });
+});

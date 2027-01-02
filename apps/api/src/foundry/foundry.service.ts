@@ -2,7 +2,6 @@ import { BadRequestException, Injectable, UnprocessableEntityException } from '@
 import { InjectModel } from '@nestjs/mongoose';
 import {
   type FoundryScan,
-  type GameElement,
   type ImportedSource,
   isPackSource,
   type PackSource,
@@ -10,14 +9,23 @@ import {
   SOURCES,
 } from '@swade-repo/rules';
 import type { Model } from 'mongoose';
-import { ELEMENT_MODEL, type ElementRecord, SOURCE_MODEL } from './content.schema.js';
-import { countKinds, findDataPath, findModules, findPacks, readElements, readWorldPack } from './foundry-reader.js';
+import { DOCUMENT_MODEL, type DocumentRecord, ELEMENT_MODEL, type ElementRecord, SOURCE_MODEL } from './content.schema.js';
+import {
+  countKinds,
+  findDataPath,
+  findModules,
+  findPacks,
+  type ImportedElement,
+  readElements,
+  readWorldPack,
+} from './foundry-reader.js';
 
 @Injectable()
 export class FoundryService {
   constructor(
     @InjectModel(ELEMENT_MODEL) private readonly elements: Model<ElementRecord>,
     @InjectModel(SOURCE_MODEL) private readonly sources: Model<ImportedSource>,
+    @InjectModel(DOCUMENT_MODEL) private readonly documents: Model<DocumentRecord>,
   ) {}
 
   async scan(path: unknown): Promise<FoundryScan> {
@@ -47,7 +55,11 @@ export class FoundryService {
       const summary = { ...info, importedAt: new Date().toISOString(), counts: countKinds(elements) };
 
       await this.elements.deleteMany({ source: info.source });
-      await this.elements.insertMany(elements);
+      await this.elements.insertMany(elements.map(({ original: _original, ...element }) => element));
+      await this.documents.deleteMany({ source: info.source });
+      await this.documents.insertMany(
+        elements.map(({ source, foundryId, original }) => ({ source, foundryId, json: JSON.stringify(original) })),
+      );
       await this.sources.replaceOne({ source: info.source }, { ...summary }, { upsert: true });
       imported.push(summary);
     }
@@ -75,7 +87,7 @@ export class FoundryService {
 
 interface Content {
   info: Pick<ImportedSource, 'source' | 'title' | 'version' | 'world'>;
-  elements: GameElement[];
+  elements: ImportedElement[];
 }
 
 async function locate(path: unknown): Promise<string> {
@@ -100,7 +112,7 @@ async function readPackContent(dataPath: string, source: PackSource): Promise<Co
 }
 
 /** Un module ou un compendium vide ou illisible ne doit pas effacer le contenu déjà importé. */
-async function read(load: () => Promise<GameElement[] | undefined>): Promise<GameElement[]> {
+async function read(load: () => Promise<ImportedElement[] | undefined>): Promise<ImportedElement[]> {
   const elements = await load().catch(() => []);
   if (!elements) reject('foundry.module.missing');
   if (!elements.length) {

@@ -14,6 +14,7 @@ Cette application est faite pour les meneurs de jeu. Elle tourne sur votre ordin
   - [3. Ajuster le catalogue](#3-ajuster-le-catalogue)
   - [4. Créer un personnage](#4-créer-un-personnage)
   - [5. Comprendre le statut d'un personnage](#5-comprendre-le-statut-dun-personnage)
+  - [6. Exporter un personnage](#6-exporter-un-personnage)
 - [Questions fréquentes](#questions-fréquentes)
 - [Ce que l'application ne fait pas encore](#ce-que-lapplication-ne-fait-pas-encore)
 - [Pour les développeurs](#pour-les-développeurs)
@@ -77,7 +78,7 @@ Vous préparez une variante d'un univers ? Utilisez **Dupliquer**, avec ou sans 
 
 ### 3. Ajuster le catalogue
 
-Depuis la liste des univers, ouvrez le **Catalogue**. Il rassemble les ascendances, Handicaps, compétences, Atouts et pouvoirs disponibles, avec recherche, filtres et tris.
+Depuis la liste des univers, ouvrez le **Catalogue**. Il rassemble les ascendances, Handicaps, compétences, Atouts et pouvoirs disponibles, avec recherche, filtres et tris. La barre en bas de page permet de remonter ou de passer à la catégorie suivante.
 
 - **Interdire** : désactivez l'interrupteur « Autorisé » d'un élément. Il ne sera plus proposé à la création.
 - **Ajouter** : créez vos propres éléments, y compris leurs prérequis et leurs effets en jeu (par exemple Allure −2, ou un malus de Persuasion selon les circonstances).
@@ -119,6 +120,17 @@ N'oubliez pas de cliquer sur **Enregistrer**.
 
 Les écarts sont expliqués un par un dans l'encadré **Conformité**. Si vous changez les règles d'un univers, ses personnages sont revérifiés et signalés, **jamais modifiés**.
 
+### 6. Exporter un personnage
+
+Les boutons d'export sont en tête de la **feuille de personnage**. La fiche doit être **enregistrée** ; un PJ doit en plus être complet et conforme (ou conforme par dérogation). Un PNJ n'est jamais bloqué.
+
+| Export | Ce que vous obtenez |
+| --- | --- |
+| **Exporter pour Foundry VTT** | Un fichier `.json`. Dans Foundry, créez un acteur, faites un clic droit dessus puis **Import Data**. |
+| **Feuille PDF** | Une feuille A4 aux couleurs de l'univers. Cliquez sur **Imprimer / PDF**, puis choisissez « Enregistrer au format PDF ». |
+
+Le portrait figure sur la feuille PDF, mais n'est pas transmis à Foundry : ajoutez-le directement sur l'acteur.
+
 ## Questions fréquentes
 
 **Mes données sont-elles envoyées quelque part ?**
@@ -141,7 +153,6 @@ Les effets sont repris tels que les modules Foundry les décrivent. En cas de do
 
 ## Ce que l'application ne fait pas encore
 
-- Exporter un personnage (JSON, PDF, Foundry VTT).
 - Accorder des points avec les progressions : elles déterminent seulement le rang.
 - Gérer les compagnons Horreur et Super-pouvoirs.
 - Gérer l'équipement.

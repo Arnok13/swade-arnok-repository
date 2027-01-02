@@ -1,0 +1,136 @@
+<ng-container *transloco="let t">
+  <nav class="no-print">
+    <a matButton [routerLink]="['/universes', id(), 'characters', characterId()]"><mat-icon>arrow_back</mat-icon>{{ t('export.back') }}</a>
+    @if (sheet()?.exportable) {
+      <button matButton="filled" type="button" data-action="print" (click)="print()">
+        <mat-icon>print</mat-icon>{{ t('export.print') }}
+      </button>
+      <span class="hint">{{ t('export.printHint') }}</span>
+    }
+  </nav>
+
+  @for (code of errors(); track code) {
+    <p role="alert">{{ t('errors.' + code) }}</p>
+  }
+
+  @if (sheet(); as s) {
+    @if (!s.exportable) {
+      <p role="alert">{{ t('export.refused') }}</p>
+    } @else {
+      <article>
+        <header>
+          <app-universe-logo [theme]="s.universe.theme" [logo]="s.universe.logo" />
+          <div class="title">
+            <h2>{{ s.character.name }}</h2>
+            <p>
+              {{ t('characters.kinds.' + s.character.kind) }} · {{ t('ranks.' + s.rank) }}
+              @if (s.ancestry) { · {{ s.ancestry }} }
+              @if (s.character.occupation) { · {{ s.character.occupation }} }
+            </p>
+            <p class="universe">{{ s.universe.name }}@if (s.waived) { · {{ t('status.waived') }} }</p>
+          </div>
+          @if (s.character.portrait) {
+            <img class="portrait" [src]="s.character.portrait" [alt]="t('editor.portraitOf', { name: s.character.name })" />
+          }
+        </header>
+
+        <dl class="boxes">
+          @for (line of s.attributes; track line.attribute) {
+            <div><dt>{{ t('attributes.' + line.attribute) }}</dt><dd>{{ line.die }}</dd></div>
+          }
+        </dl>
+        <dl class="boxes derived">
+          <div><dt>{{ t('stats.pace') }}</dt><dd>{{ s.stats.pace }}</dd></div>
+          <div><dt>{{ t('stats.parry') }}</dt><dd>{{ s.stats.parry }}</dd></div>
+          <div><dt>{{ t('stats.toughness') }}</dt><dd>{{ s.stats.toughness }} ({{ s.stats.armor }})</dd></div>
+          <div><dt>{{ t('stats.size') }}</dt><dd>{{ s.stats.size }}</dd></div>
+        </dl>
+
+        <section>
+          <h3>{{ t('editor.steps.skills') }}</h3>
+          <ul class="skills">
+            @for (skill of s.skills; track $index) {
+              <li><span>{{ skill.name }}</span>&ngsp;<strong>{{ skill.die }}</strong></li>
+            }
+          </ul>
+        </section>
+
+        @if (s.effects.length) {
+          <section>
+            <h3>{{ t('effects.title') }}</h3>
+            <ul>
+              @for (effect of s.effects; track $index) {
+                <li>
+                  {{ effect.label }} {{ effect.amount }} — {{ effect.source }}
+                  @if (effect.conditional) { ({{ t('effects.conditional') }}) }
+                  @if (effect.note) { : {{ effect.note }} }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (s.hindrances.length) {
+          <section>
+            <h3>{{ t('editor.steps.hindrances') }}</h3>
+            @for (item of s.hindrances; track $index) {
+              <div class="entry">
+                <h4>{{ item.name }}@if (item.severity) { ({{ t('severities.' + item.severity) }}) }</h4>
+                <div [innerHTML]="item.description"></div>
+              </div>
+            }
+          </section>
+        }
+        @if (s.edges.length) {
+          <section>
+            <h3>{{ t('editor.steps.edges') }}</h3>
+            @for (item of s.edges; track $index) {
+              <div class="entry">
+                <h4>{{ item.name }}</h4>
+                <div [innerHTML]="item.description"></div>
+              </div>
+            }
+          </section>
+        }
+        @if (s.abilities.length) {
+          <section>
+            <h3>{{ t('editor.steps.abilities') }}</h3>
+            @for (item of s.abilities; track $index) {
+              <div class="entry">
+                <h4>{{ item.name }}</h4>
+                <div [innerHTML]="item.description"></div>
+              </div>
+            }
+          </section>
+        }
+        @if (s.powers.length) {
+          <section>
+            <h3>{{ t('editor.steps.powers') }}</h3>
+            @for (item of s.powers; track $index) {
+              <div class="entry">
+                <h4>
+                  {{ item.name }}
+                  @if (item.data['pp'] !== undefined) { <span class="pp">— {{ t('element.pp') }} : {{ item.data['pp'] }}</span> }
+                </h4>
+                <div [innerHTML]="item.description"></div>
+              </div>
+            }
+          </section>
+        }
+
+        @if (s.character.appearance.trim()) {
+          <section>
+            <h3>{{ t('editor.appearance') }}</h3>
+            <p class="typed">{{ s.character.appearance }}</p>
+          </section>
+        }
+        @if (s.character.backstory.trim()) {
+          <section>
+            <h3>{{ t('editor.backstory') }}</h3>
+            <p class="typed">{{ s.character.backstory }}</p>
+          </section>
+        }
+      </article>
+    }
+  }
+</ng-container>

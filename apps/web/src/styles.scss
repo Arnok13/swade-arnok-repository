@@ -14,3 +14,37 @@ body {
 h2 {
   font: var(--mat-sys-headline-small);
 }
+
+// Impression : seule la page affichée sort, sur autant de feuilles qu'il faut.
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  app-root {
+    display: block !important;
+    height: auto !important;
+
+    mat-toolbar,
+    mat-sidenav {
+      display: none !important;
+    }
+
+    mat-sidenav-container,
+    mat-sidenav-content {
+      position: static;
+      display: block;
+      overflow: visible;
+      height: auto;
+      margin: 0 !important;
+      padding: 0;
+      // Les styles de Material sont plus précis : sans cela, un voile gris entoure la feuille.
+      background: none !important;
+    }
+  }
+
+  body {
+    background: #fff !important;
+  }
+}

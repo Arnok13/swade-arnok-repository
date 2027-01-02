@@ -8,3 +8,4 @@ export * from './creation.js';
 export * from './requirements.js';
 export * from './arcane.js';
 export * from './ability.js';
+export * from './foundry-export.js';

@@ -130,7 +130,7 @@ export interface RollModifier extends EffectTerms {
   key?: string;
 }
 
-const STAT_KEYS: Record<string, Stat> = {
+export const STAT_KEYS: Record<string, Stat> = {
   'system.stats.parry.value': 'parry',
   'system.stats.toughness.value': 'toughness',
   'system.stats.toughness.armor': 'armor',
@@ -139,7 +139,7 @@ const STAT_KEYS: Record<string, Stat> = {
   'system.pace.ground': 'pace',
 };
 
-const ROLL_KEYS: Record<string, { trait: RollTrait; key?: string }> = {
+export const ROLL_KEYS: Record<string, { trait: RollTrait; key?: string }> = {
   'system.stats.globalMods.trait': { trait: 'all' },
   'system.stats.globalMods.attack': { trait: 'attack' },
   'system.stats.globalMods.damage': { trait: 'damage' },
@@ -158,12 +158,12 @@ function rollTarget(key: string): { trait: RollTrait; key?: string } | undefined
   return skill ? { trait: 'skill', key: slug(skill) } : ROLL_KEYS[key];
 }
 
-const changesOf = (effect: Raw): Raw[] =>
+export const changesOf = (effect: Raw): Raw[] =>
   (effect['changes'] ?? (effect['system'] as Raw | undefined)?.['changes'] ?? []) as Raw[];
 const changes = (effects: readonly Raw[]) => effects.filter((effect) => !effect['disabled']).flatMap(changesOf);
 
 /** La gravité qu'un effet désigne : « Lent (Minor) », ou « Very Young » face à « Young ». */
-function variant(effect: Raw, element: string, effects: readonly Raw[]): EffectTerms['severity'] {
+export function variant(effect: Raw, element: string, effects: readonly Raw[]): EffectTerms['severity'] {
   const name = String(effect['name'] ?? '');
   const tagged = /\((minor|major)\)\s*$/i.exec(name)?.[1];
   if (tagged) return tagged.toLowerCase() as EffectTerms['severity'];

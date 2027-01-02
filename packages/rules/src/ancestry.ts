@@ -13,6 +13,8 @@ export interface Traits {
   edges: string[];
   hindrances: string[];
   offersHeritage: boolean;
+  /** Capacités accordées qui ne sont ni un Atout ni un Handicap. */
+  abilities: StoredElement[];
   /** Gravité des Handicaps accordés, quand la capacité la précise. */
   severities: Record<string, 'minor' | 'major'>;
   /** Effets sur les statistiques et les jets, hors Atouts et Handicaps, comptés à part. */
@@ -43,6 +45,7 @@ export function ancestryTraits(
     edges: [],
     hindrances: [],
     offersHeritage: false,
+    abilities: [],
     severities: {},
     modifiers: [],
     rollModifiers: [],
@@ -72,7 +75,10 @@ export function ancestryTraits(
     if (found?.kind === 'ability') bonuses.push(...bonusesOf(found));
     const resolved = granted?.kind === 'edge' || granted?.kind === 'hindrance';
     // Ceux d'un Atout ou d'un Handicap s'appliquent déjà parce que le personnage le possède.
-    if (found?.kind === 'ability' && !resolved) addEffects(traits, found);
+    if (found?.kind === 'ability' && !resolved) {
+      traits.abilities.push(found);
+      addEffects(traits, found);
+    }
     for (const element of [granted, found]) {
       if (element) for (const effect of [...modifiersOf(element), ...rollsOf(element)]) covered.add(targetOf(effect));
     }

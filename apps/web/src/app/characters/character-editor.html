@@ -431,6 +431,18 @@
             <mat-card-title>{{ t('editor.sheet') }}</mat-card-title>
           </mat-card-header>
           <mat-card-content>
+            <div class="exports">
+              @if (canExport()) {
+                <button matButton="outlined" type="button" data-action="export-foundry" (click)="exportFoundry()">
+                  <mat-icon>download</mat-icon>{{ t('export.foundry') }}
+                </button>
+                <a matButton="outlined" data-action="export-pdf" [routerLink]="['/universes', id(), 'characters', storedId(), 'print']">
+                  <mat-icon>print</mat-icon>{{ t('export.pdf') }}
+                </a>
+              } @else {
+                <p class="hint" data-field="export-hint">{{ t('export.unavailable') }}</p>
+              }
+            </div>
             <div class="who">
               @if (current.portrait) {
                 <img class="portrait" [src]="current.portrait" [alt]="t('editor.portraitOf', { name: current.name })" />

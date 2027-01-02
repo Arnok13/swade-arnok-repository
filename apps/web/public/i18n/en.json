@@ -165,6 +165,10 @@
         "required": "The character needs a name.",
         "too-long": "The name must not exceed 80 characters."
       }
+    },
+    "export": {
+      "not-allowed": "This character cannot be exported: it is incomplete or non-compliant.",
+      "reimport": "Import the content again from “Game content” before exporting."
     }
   },
   "content": {
@@ -230,7 +234,10 @@
     "clear": "Clear",
     "reset": "Reset filters",
     "addCategory": "Pick one or more categories…",
-    "originLabel": "Origin"
+    "originLabel": "Origin",
+    "pageNav": "Catalogue navigation",
+    "top": "Back to top",
+    "nextKind": "Next: {{ kind }}"
   },
   "element": {
     "create": "New element: {{ kind }}",
@@ -465,5 +472,14 @@
   "todo": {
     "take": "{{count}} to take",
     "assign": "{{count}} to assign"
+  },
+  "export": {
+    "foundry": "Export to Foundry VTT",
+    "pdf": "PDF sheet",
+    "unavailable": "Export is available once the sheet is saved, complete and compliant.",
+    "back": "Back to the sheet",
+    "print": "Print / PDF",
+    "printHint": "In the print dialog, choose “Save as PDF”.",
+    "refused": "This character cannot be exported: it is incomplete or non-compliant."
   }
 }

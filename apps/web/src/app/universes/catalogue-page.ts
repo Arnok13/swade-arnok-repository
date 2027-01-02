@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, type OnInit, signal } from '@angular/core';
+import { ElementRef, Component, computed, DestroyRef, inject, input, type OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -157,6 +157,19 @@ export class CataloguePage implements OnInit {
 
   protected summaryText(element: CatalogueElement, t: (key: string) => string): string {
     return summaryText(element, this.names(), t);
+  }
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Celle qui suit l'onglet affiché ; après la dernière, on revient à la première. */
+  protected readonly nextKind = computed(() => this.kinds[(this.kinds.indexOf(this.kind()) + 1) % this.kinds.length]!);
+
+  protected toTop(): void {
+    this.host.nativeElement.scrollIntoView?.({ block: 'start' });
+  }
+
+  protected goToNextKind(): void {
+    this.selectKind(this.nextKind());
+    this.toTop();
   }
 
   protected selectKind(kind: CatalogueKind): void {

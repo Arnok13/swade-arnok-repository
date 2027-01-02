@@ -3,6 +3,21 @@ import mongoose from 'mongoose';
 
 export const ELEMENT_MODEL = 'Element';
 export const SOURCE_MODEL = 'ImportedSource';
+export const DOCUMENT_MODEL = 'FoundryDocument';
+
+/** Document d'un compendium, en texte : ses clés peuvent contenir des points. */
+export interface DocumentRecord {
+  source: string;
+  foundryId: string;
+  json: string;
+}
+
+export const documentSchema = new mongoose.Schema<DocumentRecord>({
+  source: { type: String, required: true },
+  foundryId: { type: String, required: true },
+  json: { type: String, required: true },
+});
+documentSchema.index({ source: 1, foundryId: 1 });
 
 /** Élément importé, ou propre à un univers (`universeId`). */
 export type ElementRecord = Omit<StoredElement, 'id'> & { foundryId?: string; universeId?: string };

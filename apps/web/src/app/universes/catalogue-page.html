@@ -202,5 +202,15 @@
         <p class="hint">{{ t('catalogue.empty') }}</p>
       }
     </mat-accordion>
+
+    <div class="page-nav" role="group" [attr.aria-label]="t('catalogue.pageNav')">
+      <button matButton="outlined" type="button" data-action="top" (click)="toTop()">
+        <mat-icon>arrow_upward</mat-icon>{{ t('catalogue.top') }}
+      </button>
+      <span class="position">{{ t('kinds.' + kind()) }}</span>
+      <button matButton="filled" type="button" data-action="next-kind" (click)="goToNextKind()">
+        <mat-icon iconPositionEnd>arrow_forward</mat-icon>{{ t('catalogue.nextKind', { kind: t('kinds.' + nextKind()) }) }}
+      </button>
+    </div>
   }
 </ng-container>

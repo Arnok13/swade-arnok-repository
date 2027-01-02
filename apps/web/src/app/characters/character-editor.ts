@@ -1,5 +1,5 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, Injector, inject, input, type OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -42,6 +42,8 @@ import {
   type InPlayEffect,
   STATS,
 } from '@swade-repo/rules';
+import { FileDownload } from './file-download';
+import { dieName, signed } from './format';
 import { forkJoin, of } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
@@ -62,10 +64,7 @@ type Step = 'identity' | 'hindrances' | 'attributes' | 'skills' | 'edges' | 'pow
 const GRANTABLE = /positive|negative|special abilit|ancestral/i;
 const abilityId = (ability: StoredElement) => (ability.foundryId ?? ability.id)!;
 
-/** Avec le signe moins typographique. */
-const signed = (value: number) => (value > 0 ? `+${value}` : `−${-value}`);
 const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-const dieName = (die: number) => (die > 12 ? `d12+${die - 12}` : `d${die}`);
 
 const categoryOf = (element: CatalogueElement) => String(element.data['category'] ?? '');
 
@@ -102,6 +101,8 @@ export class CharacterEditor implements OnInit {
   private readonly themes = inject(ThemeService);
   private readonly location = inject(Location);
   private readonly transloco = inject(TranslocoService);
+  private readonly http = inject(HttpClient);
+  private readonly download = inject(FileDownload);
   private readonly spending = inject(SpendConfirmer);
 
   protected readonly attributeNames = ATTRIBUTES;
@@ -128,6 +129,11 @@ export class CharacterEditor implements OnInit {
   protected readonly dirty = signal(false);
   protected readonly saving = signal(false);
   private savedId?: string;
+  /** Identifiant sous lequel la fiche est enregistrée : seul ce qui l'est s'exporte. */
+  protected readonly storedId = signal<string | undefined>(undefined);
+  protected readonly canExport = computed(
+    () => !!this.storedId() && !this.dirty() && !!this.result()?.exportable && !!this.character()?.name.trim(),
+  );
 
   protected readonly result = computed(() => {
     const character = this.character();
@@ -363,6 +369,7 @@ export class CharacterEditor implements OnInit {
   ngOnInit(): void {
     const universeId = this.id();
     const characterId = (this.savedId = this.characterId());
+    this.storedId.set(characterId);
     forkJoin({
       universe: this.universes.get(universeId),
       catalogue: this.api.catalogue(universeId),
@@ -404,6 +411,7 @@ export class CharacterEditor implements OnInit {
         this.dirty.set(false);
         if (!this.savedId) {
           this.savedId = saved.id;
+          this.storedId.set(saved.id);
           this.location.replaceState(`/universes/${this.id()}/characters/${saved.id}`);
         }
       },
@@ -411,6 +419,14 @@ export class CharacterEditor implements OnInit {
         this.saving.set(false);
         this.errors.set(errorCodes(error));
       },
+    });
+  }
+
+  protected exportFoundry(): void {
+    this.errors.set([]);
+    this.http.get(`/api/universes/${this.id()}/characters/${this.storedId()}/foundry`).subscribe({
+      next: (actor) => this.download.json(`${fold(this.character()!.name).replace(/[^a-z0-9]+/g, '-')}.json`, actor),
+      error: (error: HttpErrorResponse) => this.errors.set(errorCodes(error)),
     });
   }
 

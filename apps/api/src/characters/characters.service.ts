@@ -1,8 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { type Character, type CharacterSummary, displayStatus, parseCharacter, validateCharacter } from '@swade-repo/rules';
+import {
+  type Character,
+  type CharacterSummary,
+  displayStatus,
+  type FoundryDocument,
+  parseCharacter,
+  slug,
+  toFoundryActor,
+  validateCharacter,
+} from '@swade-repo/rules';
 import mongoose, { type Model } from 'mongoose';
 import { CatalogueService } from '../catalogue/catalogue.service.js';
+import { DOCUMENT_MODEL, type DocumentRecord } from '../foundry/content.schema.js';
 import { CHARACTER_MODEL, type CharacterRecord } from './character.schema.js';
 
 @Injectable()
@@ -10,7 +20,27 @@ export class CharactersService {
   constructor(
     @InjectModel(CHARACTER_MODEL) private readonly characters: Model<CharacterRecord>,
     private readonly catalogue: CatalogueService,
+    @InjectModel(DOCUMENT_MODEL) private readonly documents: Model<DocumentRecord>,
   ) {}
+
+  /** L'acteur Foundry d'un personnage exportable, et le nom du fichier. */
+  async foundry(universeId: string, id: string) {
+    const { id: _id, ...sheet } = await this.get(universeId, id);
+    const context = await this.catalogue.creationContext(universeId);
+    const result = validateCharacter(sheet, context);
+    if (!result.exportable) refuse('export.not-allowed');
+
+    const ids = [...context.catalogue, ...context.abilities].flatMap((element) => element.foundryId ?? []);
+    const records = await this.documents.find({ foundryId: { $in: ids } }).lean();
+    const originals = new Map(records.map((record) => [`${record.source}|${record.foundryId}`, record.json]));
+    const { actor, missing } = toFoundryActor(sheet, result, context, ({ source, foundryId }) => {
+      const json = originals.get(`${source}|${foundryId}`);
+      return json === undefined ? undefined : (JSON.parse(json) as FoundryDocument);
+    });
+    if (missing.length) refuse('export.reimport', { names: missing.join(', ') });
+
+    return { actor, filename: `${slug(sheet.name) || 'personnage'}.json` };
+  }
 
   /** La conformité est recalculée à chaque lecture : les règles de l'univers ont pu changer. */
   async list(universeId: string): Promise<CharacterSummary[]> {
@@ -57,6 +87,10 @@ export class CharactersService {
     const document = await this.characters.findOneAndDelete(filter(universeId, id));
     if (!document) throw new NotFoundException();
   }
+}
+
+function refuse(code: string, params?: Record<string, string>): never {
+  throw new ConflictException({ anomalies: [{ code, severity: 'error', ...(params && { params }) }] });
 }
 
 function filter(universeId: string, id: string) {

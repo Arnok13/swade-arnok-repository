@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CharactersService } from './characters.service.js';
 
 @Controller('universes/:universeId/characters')
@@ -13,6 +14,17 @@ export class CharactersController {
   @Get(':id')
   get(@Param('universeId') universeId: string, @Param('id') id: string) {
     return this.characters.get(universeId, id);
+  }
+
+  @Get(':id/foundry')
+  async foundry(
+    @Param('universeId') universeId: string,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { actor, filename } = await this.characters.foundry(universeId, id);
+    response.attachment(filename);
+    return actor;
   }
 
   @Post()

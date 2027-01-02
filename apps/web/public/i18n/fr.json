@@ -165,6 +165,10 @@
         "required": "Le nom du personnage est obligatoire.",
         "too-long": "Le nom ne doit pas dépasser 80 caractères."
       }
+    },
+    "export": {
+      "not-allowed": "Ce personnage ne peut pas être exporté : il est incomplet ou non conforme.",
+      "reimport": "Réimportez le contenu depuis « Contenu de jeu » avant d’exporter."
     }
   },
   "content": {
@@ -230,7 +234,10 @@
     "clear": "Effacer",
     "reset": "Réinitialiser les filtres",
     "addCategory": "Choisir une ou plusieurs catégories…",
-    "originLabel": "Origine"
+    "originLabel": "Origine",
+    "pageNav": "Navigation dans le catalogue",
+    "top": "Haut de page",
+    "nextKind": "Suivant : {{ kind }}"
   },
   "element": {
     "create": "Nouvel élément : {{ kind }}",
@@ -465,5 +472,14 @@
   "todo": {
     "take": "{{count}} à prendre",
     "assign": "{{count}} à répartir"
+  },
+  "export": {
+    "foundry": "Exporter pour Foundry VTT",
+    "pdf": "Feuille PDF",
+    "unavailable": "Export possible une fois la fiche enregistrée, complète et conforme.",
+    "back": "Retour à la fiche",
+    "print": "Imprimer / PDF",
+    "printHint": "Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».",
+    "refused": "Ce personnage ne peut pas être exporté : il est incomplet ou non conforme."
   }
 }
