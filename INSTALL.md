@@ -14,7 +14,7 @@ Vérifiez votre version de Node avec `node --version`.
 ## Installation
 
 ```sh
-git clone https://github.com/Arnok13/swade-arnok-repository.git
+git clone https://github.com/Torgan-net/swade-arnok-repository.git
 cd swade-arnok-repository
 npm install
 ```
