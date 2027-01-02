@@ -79,7 +79,7 @@ header {
 }
 
 // Vide, la ligne reste à remplir à la main.
-.player span {
+.player span.blank {
   display: inline-block;
   min-width: 12rem;
   border-bottom: 1px dotted var(--mat-sys-outline);
@@ -141,6 +141,11 @@ h4 {
 // Compétences de base : l'italique et l'étoile, jamais la couleur seule.
 .core {
   font-style: italic;
+}
+
+// L'étoile en exposant, sans écarter les lignes.
+sup {
+  line-height: 0;
 }
 
 .legend {

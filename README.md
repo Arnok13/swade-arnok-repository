@@ -28,6 +28,7 @@ Cette application est faite pour les meneurs de jeu. Elle tourne sur votre ordin
 | **Des interdits** | Retirez d'un univers les ascendances, Atouts, pouvoirs… que vous ne voulez pas y voir. |
 | **Des PJ et des PNJ** | Contrôle complet pour les PJ, liberté pour les PNJ. |
 | **Une feuille claire** | Attributs, compétences, Allure, Parade, Résistance et modificateurs dus aux Handicaps et aux Atouts. |
+| **Des exports** | Foundry VTT, feuille PDF et Stat Bloc au format Torgan.net. |
 
 ## Démarrage rapide
 
@@ -92,7 +93,7 @@ Ouvrez les **Personnages** d'un univers, puis **Nouveau PJ** ou **Nouveau PNJ**.
 
 | Étape | Vous y choisissez |
 | --- | --- |
-| 1. Identité et ascendance | nom, joueur (pour un PJ), occupation, portrait, progressions, ascendance |
+| 1. Identité et ascendance | nom, joueur (pour un PJ) ou case **Joker** (pour un PNJ), occupation, portrait, progressions, ascendance |
 | 2. Handicaps | Handicaps mineurs et majeurs, qui rapportent des points |
 | 3. Attributs | les dés d'attributs |
 | 4. Compétences | les dés de compétences |
@@ -130,12 +131,13 @@ Les boutons d'export sont en tête de la **feuille de personnage**. La fiche doi
 | --- | --- |
 | **Exporter pour Foundry VTT** | Un fichier `.json`. Dans Foundry, créez un acteur, faites un clic droit dessus puis **Import Data**. |
 | **Feuille PDF** | Une feuille A4 aux couleurs de l'univers. Cliquez sur **Imprimer / PDF**, puis choisissez « Enregistrer au format PDF ». |
+| **Copier le Stat Bloc** | Le profil au format Torgan.net, copié dans le presse-papier : collez-le dans un Google Doc. |
 
-**Torgan Stat Bloc** : le bouton **Copier le Stat Bloc** place le profil au format Torgan.net dans le presse-papier ; collez-le dans un Google Doc. Les armes, l'équipement et le détail des Progressions n'y figurent pas encore. Pour un PNJ, cochez **Joker** à l'étape Identité s'il y a lieu.
+À savoir :
 
-Les traductions françaises et les résumés d'Atouts viennent du fichier local `local/stat-bloc-fr.json`, qui n'est pas distribué avec le projet (voir [INSTALL.md](INSTALL.md)). Sans lui, les noms restent en anglais.
-
-Le portrait figure sur la feuille PDF, mais n'est pas transmis à Foundry : ajoutez-le directement sur l'acteur.
+- **Foundry VTT** : le portrait n'est pas transmis ; ajoutez-le directement sur l'acteur.
+- **Stat Bloc** : les armes, l'équipement, le détail des Progressions et l'Aspect des pouvoirs n'y figurent pas encore. Si le navigateur refuse le presse-papier, un fichier `.html` est téléchargé à la place.
+- **Stat Bloc en français** : les traductions et les résumés d'Atouts viennent du fichier local `local/stat-bloc-fr.json`, qui n'est pas distribué avec le projet (voir [INSTALL.md](INSTALL.md#traductions-du-torgan-stat-bloc-facultatif)). Sans lui, les noms restent en anglais et les résumés sont à compléter à la main.
 
 ## Questions fréquentes
 
@@ -161,7 +163,8 @@ Les effets sont repris tels que les modules Foundry les décrivent. En cas de do
 
 - Accorder des points avec les progressions : elles déterminent seulement le rang.
 - Gérer les compagnons Horreur et Super-pouvoirs.
-- Gérer l'équipement.
+- Gérer les armes, l'équipement et la Richesse.
+- Noter le détail des progressions et l'Aspect des pouvoirs.
 - Retirer un compendium déjà importé (il suffit de ne le sélectionner dans aucun univers).
 
 ## Pour les développeurs

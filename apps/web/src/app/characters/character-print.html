@@ -29,7 +29,7 @@
               @if (s.character.occupation) { · {{ s.character.occupation }} }
             </p>
             @if (s.character.kind === 'pc') {
-              <p class="player">{{ t('editor.player') }} : <span>{{ s.character.player }}</span></p>
+              <p class="player">{{ t('editor.player') }} : <span [class.blank]="!s.character.player">{{ s.character.player }}</span></p>
             }
             <p class="universe">{{ s.universe.name }}@if (s.waived) { · {{ t('status.waived') }} }</p>
           </div>
@@ -54,12 +54,12 @@
           <h3>{{ t('editor.steps.skills') }}</h3>
           <ul class="skills">
             @for (skill of s.skills; track $index) {
-              <li><span [class.core]="skill.core">{{ skill.name }}@if (skill.core) {<sub>*</sub>}{{ skill.attribute ? " (" + t("attributes." + skill.attribute) + ")" : "" }}</span>&ngsp;<strong>{{ skill.die }}</strong></li>
+              <li><span [class.core]="skill.core">{{ skill.name }}@if (skill.core) {<sup>*</sup>}{{ skill.attribute ? " (" + t("attributes." + skill.attribute) + ")" : "" }}</span>&ngsp;<strong>{{ skill.die }}</strong></li>
             }
             <li><span>{{ s.unskilled.name }}</span>&ngsp;<strong>{{ s.unskilled.die }}</strong></li>
           </ul>
           @if (hasCore()) {
-            <p class="legend"><sub>*</sub> {{ t('export.coreSkill') }}</p>
+            <p class="legend"><sup>*</sup> {{ t('export.coreSkill') }}</p>
           }
         </section>
 
