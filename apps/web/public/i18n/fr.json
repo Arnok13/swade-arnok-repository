@@ -183,7 +183,8 @@
     "english": "Les éléments gardent la langue du module.",
     "worlds": "Compendiums de mes mondes",
     "worldsHint": "Cochez ceux à importer. Chaque univers choisit ensuite ceux qu’il utilise.",
-    "importedOn": "Importé le {{ date }}"
+    "importedOn": "Importé le {{ date }}",
+    "packs": "Compendiums : {{ names }}"
   },
   "sources": {
     "core": "Livre de base",

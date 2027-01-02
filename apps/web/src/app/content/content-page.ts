@@ -17,6 +17,15 @@ import { errorCodes } from '../core/error-codes';
 
 const URL = '/api/foundry';
 
+interface Card {
+  source?: ImportedSource['source'];
+  world?: string;
+  version: string;
+  importedAt: string;
+  packs: string[];
+  counts: ImportedSource['counts'];
+}
+
 @Component({
   imports: [
     DatePipe,
@@ -49,6 +58,21 @@ export class ContentPage {
     return [...worlds].map(([name, packs]) => ({ name, packs }));
   });
   protected readonly imported = signal<ImportedSource[] | undefined>(undefined);
+  /** Une carte par livre officiel, puis une par monde, ses compendiums additionnés. */
+  protected readonly cards = computed(() => {
+    const cards: Card[] = [];
+    for (const { source, world, title, version, importedAt, counts } of this.imported() ?? []) {
+      let card = world ? cards.find((candidate) => candidate.world === world) : undefined;
+      if (!card) cards.push((card = { ...(world ? { world } : { source }), version, importedAt, packs: [], counts: {} }));
+      if (world) card.packs.push(title);
+      // La date la plus récente ; le format ISO se compare comme du texte.
+      if (importedAt > card.importedAt) card.importedAt = importedAt;
+      for (const kind of ELEMENT_KINDS) {
+        if (counts[kind]) card.counts[kind] = (card.counts[kind] ?? 0) + counts[kind];
+      }
+    }
+    return cards;
+  });
   protected readonly errors = signal<string[]>([]);
   protected readonly busy = signal(false);
 

@@ -84,7 +84,31 @@ describe('ContentPage', () => {
     http.expectOne('/api/foundry/imported').flush([imported]);
     await fixture.whenStable();
 
-    expect(page.querySelector('[data-source="world:etu/atouts"]')?.textContent).toContain('ETU — Atouts');
+    expect(page.querySelector('[data-world="ETU"]')?.textContent).toContain('31');
+  });
+
+  it('gathers the compendiums of a world on one card, as for a rule book', async () => {
+    const pack = (name: string, importedAt: string, counts: object) => ({ source: `world:etu/${name}`, world: 'ETU', title: name, version: '', importedAt, counts });
+    const fixture = TestBed.createComponent(ContentPage);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/foundry/default-path').flush({ path: '' });
+    http.expectOne('/api/foundry/imported').flush([
+      { ...core, importedAt: '2027-01-01T10:00:00Z', counts: { edge: 138 } },
+      pack('Atouts', '2027-01-01T10:00:00Z', { edge: 18, skill: 3 }),
+      pack('Handicaps', '2027-01-02T10:00:00Z', { edge: 2, hindrance: 4 }),
+    ]);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+
+    const cards = page.querySelectorAll('[data-world]');
+    expect(cards).toHaveLength(1);
+    const text = cards[0]!.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('ETU');
+    expect(text).toContain('Atouts, Handicaps');
+    expect(text).toContain('02/01/2027');
+    expect(text).toContain('Atouts20');
+    expect(page.querySelectorAll('[data-source]')).toHaveLength(1);
   });
 
   it('explains a wrong folder', async () => {

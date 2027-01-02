@@ -183,7 +183,8 @@
     "english": "Elements keep the language of the module.",
     "worlds": "Compendiums of my worlds",
     "worldsHint": "Check the ones to import. Each universe then chooses those it uses.",
-    "importedOn": "Imported on {{ date }}"
+    "importedOn": "Imported on {{ date }}",
+    "packs": "Compendiums: {{ names }}"
   },
   "sources": {
     "core": "Core rules",

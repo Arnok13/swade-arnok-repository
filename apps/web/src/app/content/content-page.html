@@ -62,23 +62,26 @@
     </mat-card-content>
   </mat-card>
 
-  @if (imported(); as all) {
+  @if (imported()) {
     <h3>{{ t('content.imported') }}</h3>
-    @for (source of all; track source.source) {
-      <mat-card appearance="outlined" [attr.data-source]="source.source">
+    @for (card of cards(); track card.world ?? card.source) {
+      <mat-card appearance="outlined" [attr.data-source]="card.source" [attr.data-world]="card.world">
         <mat-card-header>
-          <mat-card-title>{{ source.world ? source.world + ' — ' + source.title : t('sources.' + source.source) }}</mat-card-title>
+          <mat-card-title>{{ card.world ?? t('sources.' + card.source) }}</mat-card-title>
           <mat-card-subtitle>
-            {{ t(source.world ? 'content.importedOn' : 'content.version', { version: source.version, date: (source.importedAt | date: 'dd/MM/yyyy') }) }}
+            {{ t(card.world ? 'content.importedOn' : 'content.version', { version: card.version, date: (card.importedAt | date: 'dd/MM/yyyy') }) }}
           </mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
+          @if (card.packs.length) {
+            <p class="hint">{{ t('content.packs', { names: card.packs.join(', ') }) }}</p>
+          }
           <dl>
             @for (kind of kinds; track kind) {
-              @if (source.counts[kind]) {
+              @if (card.counts[kind]) {
                 <div>
                   <dt>{{ t('kinds.' + kind) }}</dt>
-                  <dd>{{ source.counts[kind] }}</dd>
+                  <dd>{{ card.counts[kind] }}</dd>
                 </div>
               }
             }
