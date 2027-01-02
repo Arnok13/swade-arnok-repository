@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPackSource, parseUniverse, resolveCatalogue, type StoredElement } from './index.js';
+import { isCoreSkill, isPackSource, parseUniverse, resolveCatalogue, type StoredElement } from './index.js';
 
 const element = (source: StoredElement['source'], name: string): StoredElement => ({
   source,
@@ -38,5 +38,18 @@ describe('personal compendiums', () => {
 
     expect(resolved.map(({ name, source }) => `${name} ${source}`)).toEqual(['Alert universe', 'Brave world:etu/atouts']);
     expect(resolved[1]!.versions).toEqual(['core', 'world:etu/atouts']);
+  });
+});
+
+describe('default skills of a universe', () => {
+  const skill = (name: string): StoredElement => ({ source: 'core', kind: 'skill', key: name, name, description: '', data: {} });
+  const resolve = (coreSkills?: string[]) =>
+    resolveCatalogue([skill('stealth'), skill('riding')], { companions: [], banned: [], versions: [], ...(coreSkills && { coreSkills }) });
+  const core = (coreSkills?: string[]) => resolve(coreSkills).filter(isCoreSkill).map(({ name }) => name);
+
+  it('are those of the book, unless the universe chooses its own', () => {
+    expect(core()).toEqual(['stealth']);
+    expect(core(['skill:riding'])).toEqual(['riding']);
+    expect(core([])).toEqual([]);
   });
 });

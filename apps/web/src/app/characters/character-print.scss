@@ -113,9 +113,37 @@ h4 {
 }
 
 .skills {
-  columns: 3 12rem;
+  columns: 2 16rem;
+  column-gap: 1.25rem;
   padding: 0;
   list-style: none;
+
+  // Les dés en colonne, reliés à leur compétence par un pointillé.
+  li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px dotted var(--mat-sys-outline-variant);
+    break-inside: avoid;
+  }
+
+  strong {
+    flex: none;
+    min-width: 2.25rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Compétences de base : l'italique et l'étoile, jamais la couleur seule.
+.core {
+  font-style: italic;
+}
+
+.legend {
+  margin: 0.25rem 0 0;
+  font: var(--mat-sys-label-small);
 }
 
 .entry {

@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatAutocompleteModule, type MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -21,6 +22,7 @@ import {
   type CatalogueKind,
   cleanDescription,
   SOURCES,
+  isCoreSkill,
   isPackSource,
   type Universe,
 } from '@swade-repo/rules';
@@ -40,6 +42,7 @@ type Translate = (key: string, params?: Record<string, string>) => string;
     MatButtonToggleModule,
     MatCardModule,
     MatAutocompleteModule,
+    MatCheckboxModule,
     MatChipsModule,
     MatExpansionModule,
     MatFormFieldModule,
@@ -243,6 +246,32 @@ export class CataloguePage implements OnInit {
         this.fail(error);
       },
     });
+  }
+
+  protected readonly isCore = isCoreSkill;
+
+  protected toggleCore(element: CatalogueElement): void {
+    const core = !isCoreSkill(element);
+    this.errors.set([]);
+    this.setCore(element.ref, core);
+    this.http.put(`/api/universes/${this.id()}/core-skills`, { ref: element.ref, core }).subscribe({
+      error: (error: HttpErrorResponse) => {
+        this.setCore(element.ref, !core);
+        this.fail(error);
+      },
+    });
+  }
+
+  private setCore(ref: string, core: boolean): void {
+    this.catalogue.update(
+      (catalogue) =>
+        catalogue && {
+          ...catalogue,
+          elements: catalogue.elements.map((element) =>
+            element.ref === ref ? { ...element, data: { ...element.data, universeCore: core } } : element,
+          ),
+        },
+    );
   }
 
   protected edit(element?: CatalogueElement): void {

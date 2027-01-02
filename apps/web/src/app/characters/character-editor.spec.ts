@@ -587,6 +587,7 @@ describe('CharacterEditor', () => {
 
     expect(find('[data-stat="pace"]')!.textContent).toContain('4');
     expect(find('[data-field="sheet"]')!.textContent).toContain('Stealth d6 (−2)');
+    expect(find('[data-field="sheet"]')!.textContent).toContain('Unskilled Attempt d4−2');
     expect(find('[data-field="sheet"]')!.textContent).toContain('Agilité d4 (selon circonstances)');
     expect(find(row('skills', 'skill:stealth'))!.textContent).toContain('−2 (Sluggish)');
     expect(find('[data-step="attributes"] [data-attribute="agility"]')!.textContent).toContain('selon circonstances (Sluggish)');

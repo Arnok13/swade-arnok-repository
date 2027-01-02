@@ -43,7 +43,7 @@ import {
   STATS,
 } from '@swade-repo/rules';
 import { FileDownload } from './file-download';
-import { dieName, runningName, signed } from './format';
+import { dieName, runningName, signed, UNSKILLED } from './format';
 import { forkJoin, of } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
@@ -352,6 +352,7 @@ export class CharacterEditor implements OnInit {
       skills: Object.entries(dice)
         .map(([ref, die]) => [`${this.nameOf(ref)} ${dieName(die)}`, this.mark('skill', ref)].filter(Boolean).join(' '))
         .sort((first, second) => first.localeCompare(second, 'fr'))
+        .concat(`${UNSKILLED.name} ${UNSKILLED.die}`)
         .join(', '),
       hindrances: names([...result.traits.hindrances, ...character.hindrances.map(({ ref }) => ref)]),
       edges: names([...result.traits.edges, ...character.edges]),

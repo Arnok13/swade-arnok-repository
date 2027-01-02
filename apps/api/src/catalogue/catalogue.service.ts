@@ -6,6 +6,7 @@ import {
   type CreationContext,
   elementRef,
   type ImportedSource,
+  isCoreSkill,
   isElementRef,
   isPackSource,
   normalizeRef,
@@ -27,7 +28,7 @@ export class CatalogueService {
   ) {}
 
   async catalogue(universeId: string): Promise<Catalogue> {
-    const { companions, packs, banned, versions } = await this.universe(universeId);
+    const { companions, packs, banned, versions, coreSkills } = await this.universe(universeId);
     const wanted = [
       ...SOURCES.filter((source) => source === 'core' || (companions as string[]).includes(source)),
       ...packs,
@@ -39,7 +40,7 @@ export class CatalogueService {
     const elements = documents.map(toElement);
 
     return {
-      elements: resolveCatalogue(elements, { companions, packs, banned, versions }),
+      elements: resolveCatalogue(elements, { companions, packs, banned, versions, ...(coreSkills && { coreSkills }) }),
       abilities: elements.filter((element) => element.kind === 'ability'),
       missingSources: wanted.filter((source) => !imported.some((candidate) => candidate.source === source)),
       packs: imported.flatMap(({ source, title, world = '' }) => (isPackSource(source) ? [{ source, title, world }] : [])),
@@ -63,6 +64,20 @@ export class CatalogueService {
     if (banned) refs.add(normalizeRef(ref));
     else refs.delete(normalizeRef(ref));
     await this.universes.updateOne({ _id: universeId }, { banned: [...refs] });
+  }
+
+  async setCoreSkill(universeId: string, ref: unknown, core: unknown): Promise<void> {
+    if (!isElementRef(ref) || !ref.startsWith('skill:') || typeof core !== 'boolean') reject([INVALID]);
+    // Au premier choix, on part des compétences de base du moment.
+    const current =
+      (await this.universe(universeId)).coreSkills ??
+      (await this.catalogue(universeId)).elements
+        .filter((element) => element.kind === 'skill' && isCoreSkill(element))
+        .map((element) => element.ref);
+    const refs = new Set(current.map(normalizeRef));
+    if (core) refs.add(normalizeRef(ref));
+    else refs.delete(normalizeRef(ref));
+    await this.universes.updateOne({ _id: universeId }, { coreSkills: [...refs] });
   }
 
   async chooseVersion(universeId: string, ref: unknown, source: unknown): Promise<void> {
@@ -99,8 +114,8 @@ export class CatalogueService {
     const universe = mongoose.isValidObjectId(id) ? await this.universes.findById(id).lean() : null;
     if (!universe) throw new NotFoundException();
     // Les univers anciens n'ont pas ces listes, et `lean()` n'applique pas de valeur par défaut.
-    const { companions = [], packs = [], banned = [], versions = [], rules = [], ancestryPoints = 2 } = universe;
-    return { companions, packs, banned, versions, rules, ancestryPoints };
+    const { companions = [], packs = [], banned = [], versions = [], rules = [], ancestryPoints = 2, coreSkills } = universe;
+    return { companions, packs, banned, versions, rules, ancestryPoints, coreSkills: coreSkills ?? undefined };
   }
 
   private async own(universeId: string, id: string) {

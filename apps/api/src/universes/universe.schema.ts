@@ -2,7 +2,7 @@ import type { UniverseInput, VersionChoice } from '@swade-repo/rules';
 import mongoose, { type HydratedDocument } from 'mongoose';
 
 export const UNIVERSE_MODEL = 'Universe';
-export type UniverseRecord = UniverseInput & { banned: string[]; versions: VersionChoice[]; logo?: string; background?: string; backgroundVersion?: number };
+export type UniverseRecord = UniverseInput & { banned: string[]; coreSkills?: string[]; versions: VersionChoice[]; logo?: string; background?: string; backgroundVersion?: number };
 export type UniverseDocument = HydratedDocument<UniverseRecord>;
 
 /** Tri et unicité des noms sans tenir compte de la casse. */
@@ -31,6 +31,8 @@ export const universeSchema = new mongoose.Schema<UniverseRecord>(
     background: { type: String, select: false },
     backgroundVersion: { type: Number },
     banned: [{ type: String }],
+    // Sans valeur par défaut : une liste vide est un choix, pas une absence.
+    coreSkills: { type: [String], default: undefined },
     versions: [new mongoose.Schema({ ref: String, source: String }, { _id: false })],
   },
   { timestamps: true },

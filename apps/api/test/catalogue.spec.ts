@@ -51,6 +51,18 @@ describe('universe catalogue', () => {
     ]);
   });
 
+  it('chooses the default skills of the universe', async () => {
+    const core = async () =>
+      (await catalogue()).elements.filter((e: { data: { universeCore?: boolean } }) => e.data.universeCore).map((e: { ref: string }) => e.ref);
+
+    await api().put(url('/core-skills')).send({ ref: 'skill:juggling', core: true }).expect(204);
+    await api().put(url()).send({ name: 'Orth' }).expect(200);
+    expect(await core()).toEqual(['skill:juggling']);
+    await api().put(url('/core-skills')).send({ ref: 'skill:juggling', core: false }).expect(204);
+    expect(await core()).toEqual([]);
+    await api().put(url('/core-skills')).send({ ref: 'edge:skydancer', core: true }).expect(400);
+  });
+
   it('bans and allows an element, even across a new import or an edit of the universe', async () => {
     const banned = async () => (await catalogue()).elements.filter((e: { banned: boolean }) => e.banned).length;
 

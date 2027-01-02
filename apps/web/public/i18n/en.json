@@ -237,7 +237,8 @@
     "originLabel": "Origin",
     "pageNav": "Catalogue navigation",
     "top": "Back to top",
-    "nextKind": "Next: {{ kind }}"
+    "nextKind": "Next: {{ kind }}",
+    "core": "Default"
   },
   "element": {
     "create": "New element: {{ kind }}",
@@ -483,6 +484,7 @@
     "back": "Back to the sheet",
     "print": "Print / PDF",
     "printHint": "In the print dialog, choose “Save as PDF”.",
-    "refused": "This character cannot be exported: it is incomplete or non-compliant."
+    "refused": "This character cannot be exported: it is incomplete or non-compliant.",
+    "coreSkill": "Default skill of the universe"
   }
 }

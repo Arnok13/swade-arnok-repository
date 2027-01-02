@@ -43,8 +43,11 @@ const CORE_SKILLS = ['athletics', 'common-knowledge', 'notice', 'persuasion', 's
 const DICE = [4, 6, 8, 10, 12, 13, 14];
 const D12 = DICE.indexOf(12);
 
+/** Compétence de base : le choix de l'univers s'il en a fait un, sinon celles du livre. */
 export const isCoreSkill = (skill: { key: string; data: Record<string, unknown> }): boolean =>
-  skill.data['isCoreSkill'] === true || CORE_SKILLS.includes(skill.key);
+  typeof skill.data['universeCore'] === 'boolean'
+    ? skill.data['universeCore']
+    : skill.data['isCoreSkill'] === true || CORE_SKILLS.includes(skill.key);
 
 export function validateCharacter(character: Character, context: CreationContext): CreationResult {
   const isPlayer = character.kind === 'pc';

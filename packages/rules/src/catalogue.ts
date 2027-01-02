@@ -94,6 +94,8 @@ export function resolveCatalogue(
     companions: readonly Companion[];
     packs?: readonly string[];
     banned: readonly string[];
+    /** Compétences de base choisies pour l'univers ; absentes, celles du livre s'appliquent. */
+    coreSkills?: readonly string[];
     versions: readonly VersionChoice[];
   },
 ): CatalogueElement[] {
@@ -103,6 +105,7 @@ export function resolveCatalogue(
     'universe',
   ];
   const banned = new Set(universe.banned.map(normalizeRef));
+  const core = universe.coreSkills && new Set(universe.coreSkills.map(normalizeRef));
   const chosen = new Map(universe.versions.map(({ ref, source }) => [ref, source]));
   const byRef = new Map<string, Map<StoredElement['source'], StoredElement[]>>();
 
@@ -120,7 +123,13 @@ export function resolveCatalogue(
       const versions = [...sources.keys()];
       const choice = chosen.get(ref);
       const used = choice && sources.has(choice) ? choice : versions[versions.length - 1]!;
-      return sources.get(used)!.map((element) => ({ ...element, ref, banned: banned.has(ref), versions }));
+      return sources.get(used)!.map((element) => ({
+        ...element,
+        ...(core && element.kind === 'skill' && { data: { ...element.data, universeCore: core.has(ref) } }),
+        ref,
+        banned: banned.has(ref),
+        versions,
+      }));
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }

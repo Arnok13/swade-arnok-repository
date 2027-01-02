@@ -387,3 +387,33 @@ describe('CataloguePage bottom bar', () => {
     expect(scrolled).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('CataloguePage default skills', () => {
+  it('lets the universe choose them, among the skills only', async () => {
+    TestBed.configureTestingModule({
+      imports: [CataloguePage, provideTranslocoTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(CataloguePage);
+    fixture.componentRef.setInput('id', '7');
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [] });
+    const elements = [element('Brave'), element('Stealth', { kind: 'skill', key: 'stealth', ref: 'skill:stealth' })];
+    http.expectOne('/api/universes/7/catalogue').flush({ elements, abilities: [], missingSources: [] });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('[data-action="core"]')).toBeNull();
+
+    page.querySelector<HTMLElement>('[data-kind="skill"]')!.click();
+    await fixture.whenStable();
+    const box = page.querySelector<HTMLInputElement>('[data-action="core"] input')!;
+    expect(box.checked).toBe(true);
+    box.click();
+    await fixture.whenStable();
+
+    const request = http.expectOne({ method: 'PUT', url: '/api/universes/7/core-skills' });
+    expect(request.request.body).toEqual({ ref: 'skill:stealth', core: false });
+    expect(box.checked).toBe(false);
+  });
+});

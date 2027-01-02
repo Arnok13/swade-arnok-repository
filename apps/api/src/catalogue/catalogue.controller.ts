@@ -16,6 +16,12 @@ export class CatalogueController {
     return this.catalogue.ban(universeId, body.ref, body.banned);
   }
 
+  @Put('core-skills')
+  @HttpCode(204)
+  coreSkill(@Param('universeId') universeId: string, @Body() body: { ref?: unknown; core?: unknown }) {
+    return this.catalogue.setCoreSkill(universeId, body.ref, body.core);
+  }
+
   @Put('versions')
   @HttpCode(204)
   version(@Param('universeId') universeId: string, @Body() body: { ref?: unknown; source?: unknown }) {

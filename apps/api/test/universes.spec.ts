@@ -157,6 +157,16 @@ describe('/api/universes', () => {
       expect(await catalogue(original)).toHaveLength(1);
     });
 
+    it('copies the default skills', async () => {
+      const skill = { kind: 'skill', name: 'Pistage', data: { attribute: 'smarts' } };
+      await api().post(`/api/universes/${original}/elements`).send(skill).expect(201);
+      await api().put(`/api/universes/${original}/core-skills`).send({ ref: 'skill:pistage', core: true }).expect(204);
+      const { body: copy } = await duplicate({ name: 'Compétences', characters: false }).expect(201);
+
+      const pistage = (await catalogue(copy.id)).find((element: { name: string }) => element.name === 'Pistage');
+      expect(pistage.data.universeCore).toBe(true);
+    });
+
     it('refuses a missing or taken name, and an unknown universe', async () => {
       await duplicate({ name: ' ' }).expect(400);
       await duplicate({ name: 'source' }).expect(409);

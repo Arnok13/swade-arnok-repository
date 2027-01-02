@@ -12,6 +12,7 @@ import {
   cleanDescription,
   creationBudget,
   elementRef,
+  isCoreSkill,
   type InPlayEffect,
   RANKS,
   STATS,
@@ -24,7 +25,7 @@ import { ThemeService } from '../core/themes';
 import { UniverseApi } from '../universes/universe-api';
 import { UniverseLogo } from '../universes/universe-logo';
 import { CharacterApi } from './character-api';
-import { dieName, runningName, signed } from './format';
+import { dieName, runningName, signed, UNSKILLED } from './format';
 
 /** Feuille à imprimer, ou à enregistrer en PDF depuis la fenêtre d'impression. */
 @Component({
@@ -84,8 +85,9 @@ export class CharacterPrint implements OnInit {
       rank: RANKS[character.rank]!,
       ancestry: character.ancestry ? name(character.ancestry) : '',
       attributes: ATTRIBUTES.map((attribute) => ({ attribute, die: dieName(character.attributes[attribute]) })),
+      unskilled: UNSKILLED,
       skills: Object.entries(dice)
-        .map(([ref, die]) => ({ name: name(ref), attribute: String(elements.get(ref)?.data['attribute'] ?? ''), die: dieName(die) }))
+        .map(([ref, die]) => ({ name: name(ref), attribute: String(elements.get(ref)?.data['attribute'] ?? ''), die: dieName(die), core: !!elements.get(ref) && isCoreSkill(elements.get(ref)!) }))
         .sort((first, second) => first.name.localeCompare(second.name, 'fr')),
       hindrances: [...new Set(result.holdings.hindrances)].map((ref) => ({ ...described(ref), severity: severity(ref) })),
       edges: [...new Set(result.holdings.edges)].map(described),
@@ -94,6 +96,8 @@ export class CharacterPrint implements OnInit {
       effects: result.effects.map((effect) => ({ ...effect, label: label(effect), amount: signed(effect.value) })),
     };
   });
+
+  protected readonly hasCore = computed(() => this.sheet()?.skills.some(({ core }) => core) ?? false);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.themes.reset());

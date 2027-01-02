@@ -237,7 +237,8 @@
     "originLabel": "Origine",
     "pageNav": "Navigation dans le catalogue",
     "top": "Haut de page",
-    "nextKind": "Suivant : {{ kind }}"
+    "nextKind": "Suivant : {{ kind }}",
+    "core": "Par défaut"
   },
   "element": {
     "create": "Nouvel élément : {{ kind }}",
@@ -483,6 +484,7 @@
     "back": "Retour à la fiche",
     "print": "Imprimer / PDF",
     "printHint": "Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».",
-    "refused": "Ce personnage ne peut pas être exporté : il est incomplet ou non conforme."
+    "refused": "Ce personnage ne peut pas être exporté : il est incomplet ou non conforme.",
+    "coreSkill": "Compétence par défaut de l’univers"
   }
 }

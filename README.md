@@ -80,6 +80,8 @@ Vous préparez une variante d'un univers ? Utilisez **Dupliquer**, avec ou sans 
 
 Depuis la liste des univers, ouvrez le **Catalogue**. Il rassemble les ascendances, Handicaps, compétences, Atouts et pouvoirs disponibles, avec recherche, filtres et tris. La barre en bas de page permet de remonter ou de passer à la catégorie suivante.
 
+Dans les compétences, la case **Par défaut** désigne les compétences de base de l’univers (au départ, celles du livre). La feuille PDF les signale en italique avec une étoile. Toute feuille mentionne aussi l’Unskilled Attempt à d4−2.
+
 - **Interdire** : désactivez l'interrupteur « Autorisé » d'un élément. Il ne sera plus proposé à la création.
 - **Ajouter** : créez vos propres éléments, y compris leurs prérequis et leurs effets en jeu (par exemple Allure −2, ou un malus de Persuasion selon les circonstances).
 - **Choisir une version** : quand un élément existe dans plusieurs sources, une seule est utilisée. Par défaut, la priorité est, de la plus faible à la plus forte : livre de base, compagnons, compendiums de vos mondes, vos éléments. Vous pouvez en choisir une autre.
