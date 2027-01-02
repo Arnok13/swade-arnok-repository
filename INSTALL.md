@@ -1,0 +1,109 @@
+# Installer SWADE Arnok Repository en local
+
+## Prérequis
+
+| Logiciel | Version | Rôle |
+| --- | --- | --- |
+| [Node.js](https://nodejs.org/) | `^22.22.3`, `^24.15.0` ou `26` et plus | exécute l'application (`npm` est fourni avec) |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | récente | héberge la base MongoDB |
+| [Git](https://git-scm.com/) | récente | récupère le projet |
+| [Foundry VTT](https://foundryvtt.com/) avec le système SWADE | — | fournit le contenu de jeu à importer |
+
+Vérifiez votre version de Node avec `node --version`.
+
+## Installation
+
+```sh
+git clone https://github.com/Arnok13/swade-arnok-repository.git
+cd swade-arnok-repository
+npm install
+```
+
+## Lancement
+
+Démarrez Docker Desktop, puis :
+
+```sh
+npm start
+```
+
+La commande démarre MongoDB, compile le projet et lance l'application. Attendez le message « Application disponible », puis ouvrez <http://localhost:4200>.
+
+Le premier lancement est plus long : Docker télécharge l'image MongoDB.
+
+Pour importer le contenu de jeu, suivez la section « Utilisation » du [README](README.md#utilisation).
+
+## Arrêt
+
+1. `Ctrl+C` dans le terminal arrête l'application.
+2. `npm run db:down` arrête MongoDB. Les données sont conservées.
+
+## Mise à jour
+
+Arrêtez l'application, puis :
+
+```sh
+git pull
+npm install
+npm start
+```
+
+Quand une mise à jour lit de nouvelles informations dans les compendiums, réimportez le contenu depuis **Contenu de jeu**. Vos univers et personnages ne sont pas touchés.
+
+## Sauvegarde et restauration
+
+Univers, personnages et contenu importé sont dans la base MongoDB, conservée par Docker dans un volume. Les commandes suivantes se lancent depuis le dossier du projet, MongoDB démarré (`npm run db:up`). Sous Windows, utilisez PowerShell.
+
+Sauvegarder dans le fichier `sauvegarde.archive` :
+
+```sh
+docker compose exec mongo mongodump --db=swade-arnok-repository --archive=/tmp/sauvegarde.archive
+docker compose cp mongo:/tmp/sauvegarde.archive sauvegarde.archive
+```
+
+Restaurer (**remplace** les données actuelles) :
+
+```sh
+docker compose cp sauvegarde.archive mongo:/tmp/sauvegarde.archive
+docker compose exec mongo mongorestore --archive=/tmp/sauvegarde.archive --drop
+```
+
+La sauvegarde contient le contenu importé de vos livres : ne la publiez pas.
+
+> `docker compose down -v` efface le volume, donc toutes les données.
+
+## Réglages
+
+Deux variables d'environnement sont prises en compte :
+
+| Variable | Valeur par défaut | Rôle |
+| --- | --- | --- |
+| `PORT` | `4200` | port de l'application |
+| `MONGO_URI` | `mongodb://127.0.0.1:27017/swade-arnok-repository` | base à utiliser |
+
+Exemple sous PowerShell :
+
+```powershell
+$env:PORT = "4300"; npm start
+```
+
+### Sans Docker
+
+Avec un MongoDB déjà installé, indiquez-le dans `MONGO_URI` si son adresse diffère de celle par défaut, puis :
+
+```sh
+npm run build
+npm start -w @swade-repo/api
+```
+
+## Dépannage
+
+| Symptôme | Solution |
+| --- | --- |
+| `npm start` échoue sur `docker compose` | Démarrez Docker Desktop et attendez qu'il soit prêt. |
+| Port 4200 ou 27017 déjà utilisé | Fermez le programme qui l'occupe, ou changez `PORT` (pour l'application). |
+| « Ce dossier ne contient pas de données Foundry VTT » | Indiquez le dossier qui contient `Data` (« User Data Path » dans Foundry). |
+| Un module ou un monde manque à l'analyse | Vérifiez qu'il utilise SWADE et contient un compendium d'objets utiles à la création (l'équipement seul n'est pas listé). |
+| La page ne répond plus après une mise à jour | Rechargez-la. |
+| En développement (`npm run dev`), une grosse réponse reste bloquée | Rechargez la page ; `npm start` n'est pas concerné. |
+| Les tests de l'API échouent au démarrage de MongoDB | Relancez-les : sous Windows, un fichier temporaire est parfois verrouillé. |
