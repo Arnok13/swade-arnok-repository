@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { createFoundry } from './foundry-fixture.js';
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 describe('characters', () => {
   let mongo: MongoMemoryServer;
@@ -145,6 +146,20 @@ describe('export of a character to Foundry VTT', () => {
     expect(response.headers['content-disposition']).toBe('attachment; filename=elie-la-rouge.json');
     expect(response.body).toMatchObject({ name: 'Élie la Rouge', type: 'npc' });
     expect(response.body.items.map((item: { name: string }) => item.name)).toContain('Sky Dancer');
+  });
+
+  it('gives the Torgan Stat Bloc, translated by the local lexicon when there is one', async () => {
+    const id = await save({ ...newCharacter('npc', 'Reg'), wildcard: true, edges: ['edge:skydancer'] });
+    const bloc = () => api().get(`/api/universes/${universe}/characters/${id}/stat-bloc`).expect(200);
+
+    process.env['STAT_BLOC_LEXICON'] = join(foundry, 'absent.json');
+    expect((await bloc()).body.text).toContain('(J) Reg');
+
+    const lexicon = join(foundry, 'lexicon.json');
+    await writeFile(lexicon, JSON.stringify({ edges: { 'sky dancer': 'Danseur du ciel' } }));
+    process.env['STAT_BLOC_LEXICON'] = lexicon;
+    expect((await bloc()).body.html).toContain('Danseur du ciel');
+    delete process.env['STAT_BLOC_LEXICON'];
   });
 
   it('refuses an unfinished player character', async () => {

@@ -92,6 +92,9 @@
                 <input matInput maxlength="80" autocomplete="off" [value]="current.player ?? ''" (input)="change({ player: $any($event.target).value })" />
               </mat-form-field>
             }
+            @if (current.kind === 'npc') {
+              <mat-checkbox data-field="wildcard" [checked]="current.wildcard" (change)="change({ wildcard: $event.checked })">{{ t('editor.wildcard') }}</mat-checkbox>
+            }
             <mat-form-field data-field="occupation" appearance="outline">
               <mat-label>{{ t('editor.occupation') }}</mat-label>
               <input matInput maxlength="80" autocomplete="off" [value]="current.occupation" (input)="change({ occupation: $any($event.target).value })" />
@@ -445,10 +448,14 @@
                 <a matButton="outlined" data-action="export-pdf" [routerLink]="['/universes', id(), 'characters', storedId(), 'print']">
                   <mat-icon>print</mat-icon>{{ t('export.pdf') }}
                 </a>
+                <button matButton="outlined" type="button" data-action="export-stat-bloc" (click)="copyStatBloc()">
+                  <mat-icon>content_copy</mat-icon>{{ t('export.statBloc') }}
+                </button>
               } @else {
                 <p class="hint" data-field="export-hint">{{ t('export.unavailable') }}</p>
               }
             </div>
+            <p class="hint" role="status" data-field="export-status">@if (exportStatus(); as status) {{{ t(status) }}}</p>
             <div class="who">
               @if (current.portrait) {
                 <img class="portrait" [src]="current.portrait" [alt]="t('editor.portraitOf', { name: current.name })" />

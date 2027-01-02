@@ -27,6 +27,11 @@ export class CharactersController {
     return actor;
   }
 
+  @Get(':id/stat-bloc')
+  statBloc(@Param('universeId') universeId: string, @Param('id') id: string) {
+    return this.characters.statBloc(universeId, id);
+  }
+
   @Post()
   create(@Param('universeId') universeId: string, @Body() body: unknown) {
     return this.characters.create(universeId, body);

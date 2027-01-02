@@ -385,7 +385,8 @@
     "fold": "Fold the step",
     "unfold": "Unfold the step",
     "unnamed": "Unnamed",
-    "player": "Player"
+    "player": "Player",
+    "wildcard": "Wild Card"
   },
   "anomalies": {
     "ancestry": {
@@ -485,6 +486,9 @@
     "print": "Print / PDF",
     "printHint": "In the print dialog, choose “Save as PDF”.",
     "refused": "This character cannot be exported: it is incomplete or non-compliant.",
-    "coreSkill": "Default skill of the universe"
+    "coreSkill": "Default skill of the universe",
+    "statBloc": "Copy the Stat Bloc",
+    "statBlocCopied": "Stat Bloc copied: paste it into your document.",
+    "statBlocDownloaded": "Clipboard refused: the Stat Bloc was downloaded."
   }
 }

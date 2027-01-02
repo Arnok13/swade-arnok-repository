@@ -10,6 +10,8 @@ export type Die = number;
 export interface Character {
   kind: CharacterKind;
   name: string;
+  /** PNJ Joker ; un PJ l'est toujours et laisse la case vide. */
+  wildcard: boolean;
   /** Nombre de progressions ; il donne le rang. */
   advances: number;
   /** Indice dans `RANKS`, déduit de `advances`. */
@@ -45,6 +47,7 @@ export function newCharacter(kind: CharacterKind, name: string): Character {
   return {
     kind,
     name,
+    wildcard: false,
     advances: 0,
     rank: 0,
     attributes: { agility: 4, smarts: 4, spirit: 4, strength: 4, vigor: 4 },
@@ -145,6 +148,7 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
     character: {
       kind,
       name,
+      wildcard: kind === 'npc' && raw['wildcard'] === true,
       advances,
       rank,
       ...(ancestry !== undefined && { ancestry: ancestry as string }),

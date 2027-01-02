@@ -23,7 +23,7 @@
           <div class="title">
             <h2>{{ s.character.name }}</h2>
             <p>
-              @if (s.character.kind === 'npc') { {{ t('characters.kinds.npc') }} · }
+              @if (s.character.kind === 'npc') { {{ t('characters.kinds.npc') }} · @if (s.character.wildcard) { {{ t('editor.wildcard') }} · } }
               {{ t('editor.rank') }} : {{ t('ranks.' + s.rank) }} · {{ t('editor.advances') }} : {{ s.character.advances }}
               @if (s.ancestry) { · {{ s.ancestry }} }
               @if (s.character.occupation) { · {{ s.character.occupation }} }

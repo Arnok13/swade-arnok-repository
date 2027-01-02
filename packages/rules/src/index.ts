@@ -9,3 +9,4 @@ export * from './requirements.js';
 export * from './arcane.js';
 export * from './ability.js';
 export * from './foundry-export.js';
+export * from './stat-bloc.js';

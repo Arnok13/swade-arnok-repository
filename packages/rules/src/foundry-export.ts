@@ -126,7 +126,7 @@ export function toFoundryActor(
         },
         advances: { mode: 'legacy', value: character.advances, rank: RANKS[character.rank] },
         ...powerPoints(result, catalogue, items),
-        ...(character.kind === 'npc' && { wildcard: false }),
+        ...(character.kind === 'npc' && { wildcard: character.wildcard }),
       },
       items,
     },

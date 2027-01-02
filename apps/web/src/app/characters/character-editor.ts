@@ -4,6 +4,7 @@ import { afterNextRender, Component, computed, DestroyRef, ElementRef, Injector,
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -42,7 +43,7 @@ import {
   type InPlayEffect,
   STATS,
 } from '@swade-repo/rules';
-import { FileDownload } from './file-download';
+import { Clipboard, FileDownload } from './file-download';
 import { dieName, runningName, signed, UNSKILLED } from './format';
 import { forkJoin, of } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
@@ -73,6 +74,7 @@ const categoryOf = (element: CatalogueElement) => String(element.data['category'
     MatButtonModule,
     MatButtonToggleModule,
     MatCardModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -103,6 +105,7 @@ export class CharacterEditor implements OnInit {
   private readonly transloco = inject(TranslocoService);
   private readonly http = inject(HttpClient);
   private readonly download = inject(FileDownload);
+  private readonly clipboard = inject(Clipboard);
   private readonly spending = inject(SpendConfirmer);
 
   protected readonly attributeNames = ATTRIBUTES;
@@ -421,6 +424,27 @@ export class CharacterEditor implements OnInit {
         this.saving.set(false);
         this.errors.set(errorCodes(error));
       },
+    });
+  }
+
+  /** Message annoncé après un export : copié, ou remis en fichier. */
+  protected readonly exportStatus = signal<string | undefined>(undefined);
+
+  protected copyStatBloc(): void {
+    this.errors.set([]);
+    this.exportStatus.set(undefined);
+    this.http.get<{ html: string; text: string }>(`/api/universes/${this.id()}/characters/${this.storedId()}/stat-bloc`).subscribe({
+      next: async ({ html, text }) => {
+        try {
+          await this.clipboard.richText(html, text);
+          this.exportStatus.set('export.statBlocCopied');
+        } catch {
+          const name = fold(this.character()!.name).replace(/[^a-z0-9]+/g, '-');
+          this.download.file(`${name}.html`, `<!doctype html><meta charset="utf-8">${html}`, 'text/html');
+          this.exportStatus.set('export.statBlocDownloaded');
+        }
+      },
+      error: (error: HttpErrorResponse) => this.errors.set(errorCodes(error)),
     });
   }
 

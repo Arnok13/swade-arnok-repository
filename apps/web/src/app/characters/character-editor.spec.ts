@@ -8,7 +8,7 @@ import { provideRouter } from '@angular/router';
 import { type CatalogueElement, type Character, elementRef, newCharacter } from '@swade-repo/rules';
 import { provideTranslocoTesting } from '../testing/transloco-testing';
 import { CharacterEditor } from './character-editor';
-import { FileDownload } from './file-download';
+import { Clipboard, FileDownload } from './file-download';
 import { SpendConfirmer } from './spend-confirmer';
 
 const element = (kind: CatalogueElement['kind'], name: string, data: Record<string, unknown> = {}, more: Partial<CatalogueElement> = {}): CatalogueElement => {
@@ -613,6 +613,32 @@ describe('CharacterEditor', () => {
     await name('Reg');
     expect(find('[data-action="export-foundry"]')).toBeNull();
     expect(find('[data-field="export-hint"]')).not.toBeNull();
+  });
+
+  it('copies the Torgan Stat Bloc, or downloads it when the clipboard refuses', async () => {
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'richText').mockResolvedValueOnce().mockRejectedValueOnce(new Error('refused'));
+    const download = vi.spyOn(TestBed.inject(FileDownload), 'file').mockImplementation(() => undefined);
+    const { fixture, http, find, click } = await render({ kind: 'npc', existing: newCharacter('npc', 'Élie') });
+    const export_ = async () => {
+      await click('[data-action="export-stat-bloc"]');
+      http.expectOne('/api/universes/7/characters/c1/stat-bloc').flush({ html: '<p>Élie</p>', text: 'Élie' });
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    };
+
+    await export_();
+    expect(copy).toHaveBeenCalledWith('<p>Élie</p>', 'Élie');
+    expect(find('[data-field="export-status"]')!.textContent).toContain('Stat Bloc copié');
+
+    await export_();
+    expect(download).toHaveBeenCalledWith('elie.html', expect.stringContaining('<p>Élie</p>'), 'text/html');
+  });
+
+  it('offers the Joker box to non-player characters only', async () => {
+    const npc = await render({ kind: 'npc', existing: newCharacter('npc', 'Élie') });
+
+    await npc.click('[data-field="wildcard"] input');
+    expect(npc.find('[data-field="wildcard"] input')).toHaveProperty('checked', true);
   });
 
   it('asks before leaving with unsaved changes', async () => {

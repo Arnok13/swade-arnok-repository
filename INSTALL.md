@@ -107,3 +107,20 @@ npm start -w @swade-repo/api
 | La page ne répond plus après une mise à jour | Rechargez-la. |
 | En développement (`npm run dev`), une grosse réponse reste bloquée | Rechargez la page ; `npm start` n'est pas concerné. |
 | Les tests de l'API échouent au démarrage de MongoDB | Relancez-les : sous Windows, un fichier temporaire est parfois verrouillé. |
+
+## Traductions du Torgan Stat Bloc (facultatif)
+
+Créez `local/stat-bloc-fr.json` à la racine du projet. Ce dossier est ignoré par Git, car les résumés d'Atouts proviennent d'ouvrages officiels : ne le publiez pas, et pensez à le sauvegarder.
+
+```json
+{
+  "ancestries": { "human": "Humains" },
+  "skills": { "fighting": "Combat" },
+  "edges": { "frenzy": "Frénésie" },
+  "hindrances": { "greedy": "Cupide" },
+  "summaries": { "Frénésie": "Résumé de l'Atout." },
+  "actions": { "Frénésie": "Effet affiché avec les Actions." }
+}
+```
+
+Les clés sont les noms anglais en minuscules, sauf pour `summaries` et `actions`, indexés par le nom français.

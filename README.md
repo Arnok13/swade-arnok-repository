@@ -131,6 +131,10 @@ Les boutons d'export sont en tête de la **feuille de personnage**. La fiche doi
 | **Exporter pour Foundry VTT** | Un fichier `.json`. Dans Foundry, créez un acteur, faites un clic droit dessus puis **Import Data**. |
 | **Feuille PDF** | Une feuille A4 aux couleurs de l'univers. Cliquez sur **Imprimer / PDF**, puis choisissez « Enregistrer au format PDF ». |
 
+**Torgan Stat Bloc** : le bouton **Copier le Stat Bloc** place le profil au format Torgan.net dans le presse-papier ; collez-le dans un Google Doc. Les armes, l'équipement et le détail des Progressions n'y figurent pas encore. Pour un PNJ, cochez **Joker** à l'étape Identité s'il y a lieu.
+
+Les traductions françaises et les résumés d'Atouts viennent du fichier local `local/stat-bloc-fr.json`, qui n'est pas distribué avec le projet (voir [INSTALL.md](INSTALL.md)). Sans lui, les noms restent en anglais.
+
 Le portrait figure sur la feuille PDF, mais n'est pas transmis à Foundry : ajoutez-le directement sur l'acteur.
 
 ## Questions fréquentes

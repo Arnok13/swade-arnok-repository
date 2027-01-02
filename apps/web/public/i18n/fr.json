@@ -385,7 +385,8 @@
     "fold": "Replier l’étape",
     "unfold": "Déplier l’étape",
     "unnamed": "Sans nom",
-    "player": "Joueur"
+    "player": "Joueur",
+    "wildcard": "Joker"
   },
   "anomalies": {
     "ancestry": {
@@ -485,6 +486,9 @@
     "print": "Imprimer / PDF",
     "printHint": "Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».",
     "refused": "Ce personnage ne peut pas être exporté : il est incomplet ou non conforme.",
-    "coreSkill": "Compétence par défaut de l’univers"
+    "coreSkill": "Compétence par défaut de l’univers",
+    "statBloc": "Copier le Stat Bloc",
+    "statBlocCopied": "Stat Bloc copié : collez-le dans votre document.",
+    "statBlocDownloaded": "Presse-papier refusé : le Stat Bloc a été téléchargé."
   }
 }

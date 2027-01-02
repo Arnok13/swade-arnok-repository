@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
@@ -7,7 +9,7 @@ import {
   type FoundryDocument,
   parseCharacter,
   slug,
-  toFoundryActor,
+  toFoundryActor, toStatBloc, type StatBlocLexicon,
   validateCharacter,
 } from '@swade-repo/rules';
 import mongoose, { type Model } from 'mongoose';
@@ -40,6 +42,16 @@ export class CharactersService {
     if (missing.length) refuse('export.reimport', { names: missing.join(', ') });
 
     return { actor, filename: `${slug(sheet.name) || 'personnage'}.json` };
+  }
+
+  /** Le profil Torgan.net d'un personnage exportable, en texte mis en forme et en texte brut. */
+  async statBloc(universeId: string, id: string) {
+    const { id: _id, ...sheet } = await this.get(universeId, id);
+    const context = await this.catalogue.creationContext(universeId);
+    const result = validateCharacter(sheet, context);
+    if (!result.exportable) refuse('export.not-allowed');
+
+    return toStatBloc(sheet, result, context, await lexicon());
   }
 
   /** La conformité est recalculée à chaque lecture : les règles de l'univers ont pu changer. */
@@ -86,6 +98,17 @@ export class CharactersService {
   async remove(universeId: string, id: string): Promise<void> {
     const document = await this.characters.findOneAndDelete(filter(universeId, id));
     if (!document) throw new NotFoundException();
+  }
+}
+
+/** Fichier local (traductions et résumés officiels), jamais versionné ; relu à chaque export. */
+async function lexicon(): Promise<StatBlocLexicon> {
+  const path = process.env['STAT_BLOC_LEXICON'] ?? fileURLToPath(new URL('../../../../local/stat-bloc-fr.json', import.meta.url));
+  try {
+    return JSON.parse(await readFile(path, 'utf8')) as StatBlocLexicon;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
   }
 }
 

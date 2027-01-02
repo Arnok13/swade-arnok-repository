@@ -6,3 +6,4 @@ coverage/
 .env
 # Contenu de jeu officiel : jamais versionné
 /data/
+/local/
