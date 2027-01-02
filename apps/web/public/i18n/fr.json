@@ -336,7 +336,10 @@
     "portraitOf": "Portrait de {{ name }}",
     "portraitInvalid": "Image inutilisable. Choisissez un fichier PNG, JPEG ou WebP.",
     "blank": "Non renseigné",
-    "incompleteNotExportable": "Personnage incomplet : vous pouvez l’enregistrer, mais pas l’exporter."
+    "incompleteNotExportable": "Personnage incomplet : vous pouvez l’enregistrer, mais pas l’exporter.",
+    "fold": "Replier l’étape",
+    "unfold": "Déplier l’étape",
+    "unnamed": "Sans nom"
   },
   "anomalies": {
     "ancestry": {

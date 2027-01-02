@@ -336,7 +336,10 @@
     "portraitOf": "Portrait of {{ name }}",
     "portraitInvalid": "Unusable image. Choose a PNG, JPEG or WebP file.",
     "blank": "Not filled in",
-    "incompleteNotExportable": "Incomplete character: you can save it, but not export it."
+    "incompleteNotExportable": "Incomplete character: you can save it, but not export it.",
+    "fold": "Fold the step",
+    "unfold": "Unfold the step",
+    "unnamed": "Unnamed"
   },
   "anomalies": {
     "ancestry": {

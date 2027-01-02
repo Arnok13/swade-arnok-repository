@@ -15,19 +15,10 @@
             <app-universe-logo [theme]="world.theme" [logo]="world.logo" />
           }
           <div class="title">
-            <div class="identity">
-            <mat-form-field class="name" data-field="name" appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ t('editor.name') }}</mat-label>
-              <input matInput required maxlength="80" autocomplete="off" [value]="current.name" (input)="change({ name: $any($event.target).value })" />
-              @if (!current.name.trim()) {
-                <mat-hint>{{ t('editor.nameRequired') }}</mat-hint>
-              }
-            </mat-form-field>
-            <mat-form-field class="occupation" data-field="occupation" appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ t('editor.occupation') }}</mat-label>
-              <input matInput maxlength="80" autocomplete="off" [value]="current.occupation" (input)="change({ occupation: $any($event.target).value })" />
-            </mat-form-field>
-            </div>
+            <span class="name">{{ current.name.trim() || t('editor.unnamed') }}</span>
+            @if (current.occupation) {
+              <span>{{ current.occupation }}</span>
+            }
             <span class="hint">{{ t('characters.kinds.' + current.kind) }} · {{ t('ranks.' + ranks[current.rank]) }}</span>
           </div>
           <dl class="budgets">
@@ -72,7 +63,7 @@
             }
           </dl>
           <app-status-badge [status]="displayStatus(check, !current.name.trim())" />
-          <button matButton="filled" type="button" data-action="save" [disabled]="saving()" (click)="save()">
+          <button matButton="filled" type="button" data-action="save" [disabled]="saving()" (click)="save(stepper)">
             <mat-icon>save</mat-icon>{{ t('common.save') }}
           </button>
         </mat-card-content>
@@ -81,11 +72,26 @@
         }
       </mat-card>
 
-      <mat-stepper #stepper orientation="vertical" (selectionChange)="stepChanged = true" (animationDone)="showStep(stepper.selectedIndex)">
+      <mat-stepper #stepper orientation="vertical" (selectionChange)="onStepChange()" (click)="onStepperClick($event, stepper.selectedIndex)" (animationDone)="showStep(stepper.selectedIndex)">
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.identity') }}<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'identity' }" /></ng-template>
-          <section data-step="identity">
+          <section data-step="identity" [hidden]="folded()">
             <app-portrait-picker [portrait]="current.portrait" [name]="current.name" (changed)="change({ portrait: $event })" />
+            <div class="identity">
+            <div class="row">
+            <mat-form-field data-field="name" appearance="outline">
+              <mat-label>{{ t('editor.name') }}</mat-label>
+              <input matInput required maxlength="80" autocomplete="off" [value]="current.name" (input)="change({ name: $any($event.target).value })" />
+              @if (!current.name.trim()) {
+                <mat-hint>{{ t('editor.nameRequired') }}</mat-hint>
+              }
+            </mat-form-field>
+            <mat-form-field data-field="occupation" appearance="outline">
+              <mat-label>{{ t('editor.occupation') }}</mat-label>
+              <input matInput maxlength="80" autocomplete="off" [value]="current.occupation" (input)="change({ occupation: $any($event.target).value })" />
+            </mat-form-field>
+            </div>
+            </div>
             <div class="row">
               <mat-form-field class="advances" data-field="advances">
                 <mat-label>{{ t('editor.advances') }}</mat-label>
@@ -135,7 +141,7 @@
 
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.hindrances') }} ({{ current.hindrances.length }})<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'hindrances' }" /></ng-template>
-          <section data-step="hindrances">
+          <section data-step="hindrances" [hidden]="folded()">
             <ng-container *ngTemplateOutlet="granted; context: { $implicit: check.traits.hindrances }" />
             @if (isPlayer()) {
               <div class="spending" data-field="spending">
@@ -205,7 +211,7 @@
 
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.attributes') }}<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'attributes' }" /></ng-template>
-          <section data-step="attributes">
+          <section data-step="attributes" [hidden]="folded()">
             @for (attribute of attributeNames; track attribute) {
               <div class="pick" [attr.data-attribute]="attribute">
                 <span class="label">{{ t('attributes.' + attribute) }}</span>
@@ -223,7 +229,7 @@
 
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.skills') }}<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'skills' }" /></ng-template>
-          <section data-step="skills">
+          <section data-step="skills" [hidden]="folded()">
             <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'skills' }" />
             @for (element of skills(); track element.ref) {
               <div class="pick" [attr.data-ref]="element.ref" [class.chosen]="skillDie(element.ref)">
@@ -244,7 +250,7 @@
 
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.edges') }} ({{ current.edges.length }})<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'edges' }" /></ng-template>
-          <section data-step="edges">
+          <section data-step="edges" [hidden]="folded()">
             <ng-container *ngTemplateOutlet="granted; context: { $implicit: check.traits.edges }" />
             <div class="row">
               <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'edges' }" />
@@ -298,7 +304,7 @@
 
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.powers') }} ({{ check.powers.all.length }})<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'powers' }" /></ng-template>
-          <section data-step="powers">
+          <section data-step="powers" [hidden]="folded()">
             @if (!hasArcane() && !check.powers.all.length) {
               <p class="hint">{{ t('editor.noArcane') }}</p>
             } @else {
@@ -338,7 +344,7 @@
         </mat-step>
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.abilities') }} ({{ current.abilities.length }})<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'abilities' }" /></ng-template>
-          <section data-step="abilities">
+          <section data-step="abilities" [hidden]="folded()">
             @if (ancestryDetails().length) {
               <h3>{{ t('editor.fromAncestry') }}</h3>
               @for (grant of ancestryDetails(); track grant.ref) {
@@ -386,7 +392,7 @@
         </mat-step>
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.story') }}<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'story' }" /></ng-template>
-          <section data-step="story">
+          <section data-step="story" [hidden]="folded()">
             @for (field of storyFields; track field) {
               <mat-form-field class="story" [attr.data-field]="field">
                 <mat-label>{{ t('editor.' + field) }}</mat-label>
@@ -401,6 +407,9 @@
       <nav class="step-nav" data-field="step-nav" [attr.aria-label]="t('editor.stepNav')">
         <button matButton="outlined" type="button" data-action="previous" [disabled]="!stepper.selectedIndex" (click)="stepper.selectedIndex = reachable(stepper.selectedIndex, -1)">
           <mat-icon>arrow_upward</mat-icon>{{ t('editor.previous') }}
+        </button>
+        <button matButton type="button" data-action="fold" [attr.aria-expanded]="!folded()" (click)="folded.set(!folded())">
+          <mat-icon>{{ folded() ? 'unfold_more' : 'unfold_less' }}</mat-icon>{{ t(folded() ? 'editor.unfold' : 'editor.fold') }}
         </button>
         <span class="position">
           {{ stepper.selectedIndex + 1 }} / {{ stepNames.length }} · {{ t('editor.steps.' + stepNames[stepper.selectedIndex]) }}

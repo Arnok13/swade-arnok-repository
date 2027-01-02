@@ -293,23 +293,39 @@ describe('CharacterEditor', () => {
     expect(find(bar)!.textContent).toContain('4 / 8');
   });
 
-  it('takes the name in the header, next to the save button', async () => {
+  it('takes the name in the identity step, and shows it in the header', async () => {
     const { page, find, name } = await render();
-    const field = '.sheet-header [data-field="name"]';
+    const field = '[data-step="identity"] [data-field="name"]';
 
     expect(page.querySelectorAll('[data-field="name"]')).toHaveLength(1);
     expect(find(`${field} input`)!.hasAttribute('required')).toBe(true);
     expect(find(field)!.textContent).toContain('Obligatoire pour enregistrer');
+    expect(find('.sheet-header .name')!.textContent).toContain('Sans nom');
 
     await name('Reg');
-    expect(find(field)!.textContent).not.toContain('Obligatoire pour enregistrer');
+    expect(find('.sheet-header .name')!.textContent!.trim()).toBe('Reg');
   });
 
-  it('saves the occupation, typed next to the name', async () => {
+  it('goes back to the name when saving without one', async () => {
+    const { fixture, find, click, http } = await render();
+    const bar = '[data-field="step-nav"]';
+    document.body.appendChild(fixture.nativeElement);
+
+    await click(`${bar} [data-action="next"]`);
+    await click('[data-action="save"]');
+    await fixture.whenStable();
+
+    expect(find(bar)!.textContent).toContain('1 / 8');
+    expect(document.activeElement).toBe(find('[data-field="name"] input'));
+    http.expectNone((request) => request.method !== 'GET');
+    fixture.nativeElement.remove();
+  });
+
+  it('saves the occupation, typed with the name', async () => {
     const { fixture, page, name, save, find } = await render();
 
     await name('Reg');
-    const input = page.querySelector<HTMLInputElement>('.sheet-header [data-field="occupation"] input')!;
+    const input = page.querySelector<HTMLInputElement>('[data-step="identity"] [data-field="occupation"] input')!;
     input.value = 'Cartographe';
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
@@ -382,6 +398,28 @@ describe('CharacterEditor', () => {
       expect(sheet.querySelector(`[data-story="${field}"]`)!.textContent).toContain('Non renseigné');
     }
     expect(find('[data-field="not-exportable"]')!.textContent).toContain('incomplet');
+  });
+
+  it('folds the open step on demand, and unfolds it when moving on', async () => {
+    const { page, find, click, fixture } = await render();
+    const section = () => find('section[data-step="identity"]')!;
+    const fold = '[data-field="step-nav"] [data-action="fold"]';
+    const header = (index: number) => page.querySelectorAll<HTMLElement>('.mat-step-header')[index]!;
+
+    await click(fold);
+    expect(section().hidden).toBe(true);
+    expect(find(fold)!.getAttribute('aria-expanded')).toBe('false');
+    await click(fold);
+    expect(section().hidden).toBe(false);
+
+    // Un clic sur le titre de l'étape ouverte la replie aussi.
+    header(0).click();
+    await fixture.whenStable();
+    expect(section().hidden).toBe(true);
+
+    header(1).click();
+    await fixture.whenStable();
+    expect(find('section[data-step="hindrances"]')!.hidden).toBe(false);
   });
 
   it('computes the rank from the number of advances', async () => {

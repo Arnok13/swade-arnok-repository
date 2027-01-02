@@ -23,22 +23,9 @@
   flex-direction: column;
   min-width: 10rem;
 
-  .identity {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.75rem;
-  }
-
-  .name,
-  .occupation {
-    flex: 1;
-    min-width: 12rem;
-    max-width: 20rem;
-  }
-
   .name {
     font: var(--mat-sys-title-large);
+    color: var(--mat-sys-primary);
   }
 }
 

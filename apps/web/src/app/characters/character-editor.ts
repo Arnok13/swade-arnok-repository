@@ -1,6 +1,6 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, ElementRef, inject, input, type OnInit, signal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, Injector, inject, input, type OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatStepperModule } from '@angular/material/stepper';
+import { type MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
@@ -111,6 +111,7 @@ export class CharacterEditor implements OnInit {
   protected readonly abilityId = abilityId;
   protected readonly clean = cleanDescription;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly universe = signal<Universe | undefined>(undefined);
   private readonly context = signal<CreationContext | undefined>(undefined);
@@ -328,10 +329,13 @@ export class CharacterEditor implements OnInit {
     return !this.dirty() || window.confirm(this.transloco.translate('editor.leave'));
   }
 
-  protected save(): void {
+  protected save(stepper: MatStepper): void {
     const { character, anomalies } = parseCharacter(this.character());
     this.errors.set(anomalies.map(({ code }) => code));
-    if (!character) return;
+    if (!character) {
+      if (anomalies.some(({ code }) => code.startsWith('character.name'))) this.goToName(stepper);
+      return;
+    }
 
     this.saving.set(true);
     this.api.save(this.id(), character, this.savedId).subscribe({
@@ -399,6 +403,34 @@ export class CharacterEditor implements OnInit {
     if (step === 'edges') return done(edges.chosen === this.budgets()!.edges.max && hindrances.gained - hindrances.spent < 2);
     if (step === 'powers') return done(!result.anomalies.some(({ code }) => code.startsWith('power.count')));
     return done(character.abilities.length > 0);
+  }
+
+  /** Étape ouverte repliée : on voit la liste des étapes et la feuille. */
+  protected readonly folded = signal(false);
+  private justSelected = false;
+
+  protected onStepChange(): void {
+    this.stepChanged = true;
+    this.folded.set(false);
+    // Le clic qui a changé d'étape remonte encore jusqu'à la liste : il ne doit pas la replier.
+    this.justSelected = true;
+    queueMicrotask(() => (this.justSelected = false));
+  }
+
+  /** Un clic sur le titre de l'étape déjà ouverte la replie ou la déplie. */
+  protected onStepperClick(event: Event, selected: number): void {
+    const header = (event.target as Element).closest('.mat-step-header');
+    if (!header || this.justSelected) return;
+    const headers = [...this.host.nativeElement.querySelectorAll('.mat-step-header')];
+    if (headers.indexOf(header) === selected) this.folded.set(!this.folded());
+  }
+
+  private goToName(stepper: MatStepper): void {
+    stepper.selectedIndex = 0;
+    this.folded.set(false);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLInputElement>('[data-field="name"] input')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected stepChanged = false;
