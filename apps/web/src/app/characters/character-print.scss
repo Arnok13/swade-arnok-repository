@@ -114,6 +114,8 @@ h4 {
 
 .skills {
   columns: 2 16rem;
+  // Des colonnes resserrées : le pointillé reste court entre le nom et le dé.
+  max-width: 34rem;
   column-gap: 1.25rem;
   padding: 0;
   list-style: none;

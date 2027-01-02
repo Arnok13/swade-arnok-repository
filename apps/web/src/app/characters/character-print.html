@@ -54,7 +54,7 @@
           <h3>{{ t('editor.steps.skills') }}</h3>
           <ul class="skills">
             @for (skill of s.skills; track $index) {
-              <li><span [class.core]="skill.core">{{ skill.name }}{{ skill.attribute ? " (" + t("attributes." + skill.attribute) + ")" : "" }}@if (skill.core) {<sub>*</sub>}</span>&ngsp;<strong>{{ skill.die }}</strong></li>
+              <li><span [class.core]="skill.core">{{ skill.name }}@if (skill.core) {<sub>*</sub>}{{ skill.attribute ? " (" + t("attributes." + skill.attribute) + ")" : "" }}</span>&ngsp;<strong>{{ skill.die }}</strong></li>
             }
             <li><span>{{ s.unskilled.name }}</span>&ngsp;<strong>{{ s.unskilled.die }}</strong></li>
           </ul>

@@ -48,7 +48,7 @@ describe('CharacterPrint', () => {
 
     expect(document.documentElement.dataset['theme']).toBe('horror');
     const text = page.textContent!.replace(/\s+/g, ' ');
-    for (const expected of ['Orth', 'Reg', 'Stealth (Agilité)* d8', 'Compétence par défaut de l’univers', 'Unskilled Attempt d4−2', 'PNJ', 'Rang : Novice · Progressions : 0', 'Course d6', 'Greedy (Majeur)', 'Wants more.', 'Allure −1 — Greedy', 'Born in the mud.']) {
+    for (const expected of ['Orth', 'Reg', 'Stealth* (Agilité) d8', 'Compétence par défaut de l’univers', 'Unskilled Attempt d4−2', 'PNJ', 'Rang : Novice · Progressions : 0', 'Course d6', 'Greedy (Majeur)', 'Wants more.', 'Allure −1 — Greedy', 'Born in the mud.']) {
       expect(text).toContain(expected);
     }
     page.querySelector<HTMLElement>('[data-action="print"]')!.click();
