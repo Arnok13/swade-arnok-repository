@@ -90,7 +90,7 @@ Ouvrez les **Personnages** d'un univers, puis **Nouveau PJ** ou **Nouveau PNJ**.
 
 | Étape | Vous y choisissez |
 | --- | --- |
-| 1. Identité et ascendance | nom, occupation, portrait, progressions, ascendance |
+| 1. Identité et ascendance | nom, joueur (pour un PJ), occupation, portrait, progressions, ascendance |
 | 2. Handicaps | Handicaps mineurs et majeurs, qui rapportent des points |
 | 3. Attributs | les dés d'attributs |
 | 4. Compétences | les dés de compétences |

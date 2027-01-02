@@ -106,7 +106,8 @@ function bonuses(effects: readonly Raw[]): Bonus[] {
     });
 }
 
-export const STATS = ['pace', 'parry', 'toughness', 'armor', 'size'] as const;
+/** `runningDie` : le dé de course, dont les effets comptent en types de dé. */
+export const STATS = ['pace', 'runningDie', 'parry', 'toughness', 'armor', 'size'] as const;
 export type Stat = (typeof STATS)[number];
 
 /** Ce qu'un effet peut modifier en dehors des statistiques : des jets, les Jetons, la course, l'Encaissement. */
@@ -137,6 +138,7 @@ export const STAT_KEYS: Record<string, Stat> = {
   'system.stats.size': 'size',
   'system.pace': 'pace',
   'system.pace.ground': 'pace',
+  'system.pace.running.die': 'runningDie',
 };
 
 export const ROLL_KEYS: Record<string, { trait: RollTrait; key?: string }> = {
@@ -188,10 +190,11 @@ function effectsOf(effects: readonly Raw[], element: string, optional: boolean) 
       (effect['system'] as Raw | undefined)?.['conditionalEffect'] === true || (disabled && !severity);
 
     for (const { key, value } of changesOf(effect)) {
-      const amount = Number(value);
+      const stat = STAT_KEYS[String(key)];
+      // Foundry compte le dé de course en faces : un type de dé en vaut deux.
+      const amount = Number(value) / (stat === 'runningDie' ? 2 : 1);
       if (!Number.isInteger(amount) || amount === 0) continue;
       const terms = { value: amount, ...(severity && { severity }), ...(conditional && { conditional }) };
-      const stat = STAT_KEYS[String(key)];
       const target = rollTarget(String(key));
       if (stat) modifiers.push({ stat, ...terms });
       else if (target) rollModifiers.push({ ...target, ...terms });

@@ -39,7 +39,7 @@ const stats = (changes: Partial<Character> = {}) => validateCharacter(character(
 
 describe('derived statistics', () => {
   it('start from the core values', () => {
-    expect(stats()).toEqual({ pace: 6, parry: 2, toughness: 4, armor: 0, size: 0 });
+    expect(stats()).toEqual({ pace: 6, runningDie: 6, parry: 2, toughness: 4, armor: 0, size: 0 });
   });
 
   it('follows Fighting and Vigor, d12+1 included', () => {

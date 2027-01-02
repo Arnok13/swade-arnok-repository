@@ -43,7 +43,7 @@ import {
   STATS,
 } from '@swade-repo/rules';
 import { FileDownload } from './file-download';
-import { dieName, signed } from './format';
+import { dieName, runningName, signed } from './format';
 import { forkJoin, of } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
@@ -115,6 +115,7 @@ export class CharacterEditor implements OnInit {
   protected readonly storyFields = ['appearance', 'backstory'] as const;
   protected readonly storyMaxLength = STORY_MAX_LENGTH;
   protected readonly dieName = dieName;
+  protected readonly runningName = runningName;
   /** Relu par les calculs qui traduisent, pour suivre un changement de langue. */
   private readonly lang = toSignal(this.transloco.langChanges$);
   protected readonly abilityId = abilityId;

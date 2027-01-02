@@ -78,6 +78,17 @@ header {
   }
 }
 
+// Vide, la ligne reste à remplir à la main.
+.player span {
+  display: inline-block;
+  min-width: 12rem;
+  border-bottom: 1px dotted var(--mat-sys-outline);
+}
+
+.boxes dd.detail {
+  font: var(--mat-sys-label-medium);
+}
+
 .derived div {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);

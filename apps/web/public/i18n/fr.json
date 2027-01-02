@@ -383,7 +383,8 @@
     "incompleteNotExportable": "Personnage incomplet : vous pouvez l’enregistrer, mais pas l’exporter.",
     "fold": "Replier l’étape",
     "unfold": "Déplier l’étape",
-    "unnamed": "Sans nom"
+    "unnamed": "Sans nom",
+    "player": "Joueur"
   },
   "anomalies": {
     "ancestry": {
@@ -449,7 +450,9 @@
     "pace": "Allure",
     "parry": "Parade",
     "toughness": "Résistance",
-    "size": "Taille"
+    "size": "Taille",
+    "running": "Course",
+    "runningDie": "Dé de course (types de dé)"
   },
   "builder": {
     "total": "Points",

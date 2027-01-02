@@ -178,7 +178,7 @@ function ownItem(
       // Ce qui dépend des circonstances s'active à la main dans Foundry.
       disabled: effect.conditional === true,
       system: {
-        changes: [{ key: changeKey(effect, skillName), value: effect.value, type: 'add', phase: 'initial' }],
+        changes: [{ key: changeKey(effect, skillName), value: 'stat' in effect && effect.stat === 'runningDie' ? effect.value * 2 : effect.value, type: 'add', phase: 'initial' }],
         conditionalEffect: effect.conditional === true,
       },
     }));

@@ -32,6 +32,8 @@ export interface Character {
   portrait?: string;
   /** Métier ou rôle, en texte libre. */
   occupation: string;
+  /** Nom du joueur d'un PJ, facultatif. */
+  player: string;
   /** Textes libres : description physique et histoire du personnage. */
   appearance: string;
   backstory: string;
@@ -54,6 +56,7 @@ export function newCharacter(kind: CharacterKind, name: string): Character {
     extraFunds: 0,
     waivers: [],
     occupation: '',
+    player: '',
     appearance: '',
     backstory: '',
   };
@@ -130,6 +133,8 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
   };
   const occupation = typeof raw['occupation'] === 'string' ? raw['occupation'].trim() : '';
   require(occupation.length <= 80);
+  const player = typeof raw['player'] === 'string' ? raw['player'].trim() : '';
+  require(player.length <= 80);
   const portrait = raw['portrait'] || undefined;
   require(portrait === undefined || isPortrait(portrait));
   const appearance = text(raw['appearance']);
@@ -154,6 +159,7 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
       waivers,
       ...(portrait !== undefined && { portrait: portrait as string }),
       occupation,
+      player,
       appearance,
       backstory,
     },

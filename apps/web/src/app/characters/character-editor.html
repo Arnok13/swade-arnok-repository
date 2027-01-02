@@ -86,6 +86,12 @@
                 <mat-hint>{{ t('editor.nameRequired') }}</mat-hint>
               }
             </mat-form-field>
+            @if (current.kind === 'pc') {
+              <mat-form-field data-field="player" appearance="outline">
+                <mat-label>{{ t('editor.player') }}</mat-label>
+                <input matInput maxlength="80" autocomplete="off" [value]="current.player ?? ''" (input)="change({ player: $any($event.target).value })" />
+              </mat-form-field>
+            }
             <mat-form-field data-field="occupation" appearance="outline">
               <mat-label>{{ t('editor.occupation') }}</mat-label>
               <input matInput maxlength="80" autocomplete="off" [value]="current.occupation" (input)="change({ occupation: $any($event.target).value })" />
@@ -450,6 +456,9 @@
               <div>
                 <h3>{{ current.name.trim() || t('editor.blank') }}</h3>
                 <p>{{ t('characters.kinds.' + current.kind) }} · {{ t('ranks.' + ranks[current.rank]) }}@if (current.ancestry) { · {{ names().get(current.ancestry) ?? current.ancestry }}}</p>
+                @if (current.kind === 'pc' && current.player) {
+                  <p><strong>{{ t('editor.player') }} :</strong> {{ current.player }}</p>
+                }
                 @if (current.occupation) {
                   <p><strong>{{ t('editor.occupation') }} :</strong> {{ current.occupation }}</p>
                 }
@@ -461,7 +470,7 @@
               }
             </p>
             <p>
-              <span class="granted" data-stat="pace"><strong>{{ t('stats.pace') }}</strong> {{ check.stats.pace }} {{ mark('pace') }}</span>
+              <span class="granted" data-stat="pace"><strong>{{ t('stats.pace') }}</strong> {{ check.stats.pace }} {{ mark('pace') }} — {{ t('stats.running') }} {{ runningName(check.running) }}</span>
               <span class="granted" data-stat="parry"><strong>{{ t('stats.parry') }}</strong> {{ check.stats.parry }} {{ mark('parry') }}</span>
               <span class="granted" data-stat="toughness"><strong>{{ t('stats.toughness') }}</strong> {{ check.stats.toughness }} ({{ check.stats.armor }}) {{ mark('toughness') }}</span>
               <span class="granted" data-stat="size"><strong>{{ t('stats.size') }}</strong> {{ check.stats.size }} {{ mark('size') }}</span>

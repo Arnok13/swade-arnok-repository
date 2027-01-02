@@ -383,7 +383,8 @@
     "incompleteNotExportable": "Incomplete character: you can save it, but not export it.",
     "fold": "Fold the step",
     "unfold": "Unfold the step",
-    "unnamed": "Unnamed"
+    "unnamed": "Unnamed",
+    "player": "Player"
   },
   "anomalies": {
     "ancestry": {
@@ -449,7 +450,9 @@
     "pace": "Pace",
     "parry": "Parry",
     "toughness": "Toughness",
-    "size": "Size"
+    "size": "Size",
+    "running": "Running",
+    "runningDie": "Running die (die types)"
   },
   "builder": {
     "total": "Points",

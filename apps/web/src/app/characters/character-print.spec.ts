@@ -11,6 +11,7 @@ const element = (kind: CatalogueElement['kind'], name: string, data: Record<stri
   return { kind, key, name, data, description, source: 'core', ref: elementRef(kind, key), banned: false, versions: ['core'] };
 };
 const elements = [
+  element('ancestry', 'Folk'),
   element('skill', 'Stealth', { attribute: 'agility' }),
   element('hindrance', 'Greedy', { severity: 'either', modifiers: [{ stat: 'pace', value: -1 }] }, '<p>Wants <strong>more</strong>.</p>'),
 ];
@@ -23,13 +24,13 @@ describe('CharacterPrint', () => {
     });
   });
 
-  async function render(character: Character) {
+  async function render(character: Character, rules: object[] = []) {
     const fixture = TestBed.createComponent(CharacterPrint);
     fixture.componentRef.setInput('id', '7');
     fixture.componentRef.setInput('characterId', 'c1');
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [] });
+    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules });
     http.expectOne('/api/universes/7/catalogue').flush({ elements, abilities: [], missingSources: [] });
     http.expectOne('/api/universes/7/characters/c1').flush({ id: 'c1', ...character });
     await fixture.whenStable();
@@ -47,12 +48,22 @@ describe('CharacterPrint', () => {
 
     expect(document.documentElement.dataset['theme']).toBe('horror');
     const text = page.textContent!.replace(/\s+/g, ' ');
-    for (const expected of ['Orth', 'Reg', 'Stealth d8', 'Greedy (Majeur)', 'Wants more.', 'Allure −1 — Greedy', 'Born in the mud.']) {
+    for (const expected of ['Orth', 'Reg', 'Stealth (Agilité) d8', 'PNJ', 'Rang : Novice · Progressions : 0', 'Course d6', 'Greedy (Majeur)', 'Wants more.', 'Allure −1 — Greedy', 'Born in the mud.']) {
       expect(text).toContain(expected);
     }
     page.querySelector<HTMLElement>('[data-action="print"]')!.click();
     expect(print).toHaveBeenCalled();
     print.mockRestore();
+  });
+
+  it('names the player of a finished player character, without calling it so', async () => {
+    // Un univers sans point à dépenser rend la fiche complète d'emblée.
+    const rules = [{ name: 'Rien', description: '', effects: [{ target: 'attributePoints', amount: -5 }, { target: 'skillPoints', amount: -12 }] }];
+    const page = await render({ ...newCharacter('pc', 'Riko'), player: 'Léa', ancestry: 'ancestry:folk' }, rules);
+
+    const text = page.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Joueur : Léa');
+    expect(text).not.toContain('PJ');
   });
 
   it('gives no sheet to print for an unfinished player character', async () => {

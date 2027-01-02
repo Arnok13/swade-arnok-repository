@@ -28,6 +28,8 @@ export interface CreationResult extends Assessment {
   effects: InPlayEffect[];
   /** Statistiques dérivées, sans équipement. `toughness` comprend l'armure naturelle. */
   stats: Record<Stat, number>;
+  /** Dé de course : un d4 ne baisse plus, il prend un malus. */
+  running: { sides: number; modifier: number };
   points: {
     attributes: { spent: number; budget: number };
     skills: { spent: number; budget: number };
@@ -199,6 +201,8 @@ export function validateCharacter(character: Character, context: CreationContext
 
   const effects = effectsInPlay(character, traits, holdings, catalogue);
 
+  const stats = derivedStats(character, dice, effects);
+
   return {
     ...assess(character.kind, isPlayer ? [...prerequisites, ...creation] : prerequisites, character.waivers),
     traits: { ...traits, skills: startingDice(traits, catalogue, startOf) },
@@ -211,7 +215,8 @@ export function validateCharacter(character: Character, context: CreationContext
     },
     holdings,
     effects,
-    stats: derivedStats(character, dice, effects),
+    stats,
+    running: runningDie(stats.runningDie, effects),
     points: {
       attributes: { spent: attributeSpent, budget: context.budget.attributePoints },
       skills: { spent: skillSpent, budget: context.budget.skillPoints },
@@ -276,11 +281,19 @@ function derivedStats(
 
   return {
     pace: 6 + total.pace,
+    runningDie: 6 + 2 * total.runningDie,
     parry: 2 + half(skills.get(elementRef('skill', 'fighting'))) + total.parry,
     toughness: 2 + half(character.attributes.vigor) + total.size + total.toughness + total.armor,
     armor: total.armor,
     size: total.size,
   };
+}
+
+function runningDie(faces: number, effects: readonly InPlayEffect[]) {
+  const bonus = effects
+    .filter((effect) => effect.trait === 'running' && !effect.conditional)
+    .reduce((sum, { value }) => sum + value, 0);
+  return { sides: Math.min(12, Math.max(4, faces)), modifier: bonus + Math.min(0, (faces - 4) / 2) };
 }
 
 interface Background {

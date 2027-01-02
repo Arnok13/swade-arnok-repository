@@ -5,6 +5,7 @@ import {
   creationBudget,
   elementRef,
   newCharacter,
+  parseCharacter,
   parseElement,
   type StoredElement,
   toElement,
@@ -183,5 +184,34 @@ describe('effects in play on a character', () => {
     expect(check({ ancestry: 'ancestry:keenfolk' }).effects).toEqual([
       { trait: 'skill', key: 'notice', value: 2, conditional: false, source: 'Keen' },
     ]);
+  });
+});
+
+describe('running die', () => {
+  const slow = (steps: number, mod = 0) => {
+    const data = imported('hindrance', 'Heavy', [effect('Heavy', [['system.pace.running.die', steps * 2], ['system.pace.running.mod', mod]])]);
+    const element: CatalogueElement = { kind: 'hindrance', key: 'heavy', name: 'Heavy', data: { ...data, severity: 'either' }, description: '', source: 'core', ref: 'hindrance:heavy', banned: false, versions: ['core'] };
+    const context = { budget: creationBudget([]), catalogue: [element], abilities: [] };
+    return validateCharacter({ ...newCharacter('npc', 'A'), hindrances: [{ ref: 'hindrance:heavy', severity: 'minor' }] }, context).running;
+  };
+
+  it('is a d6, changed by whole die types', () => {
+    expect(validateCharacter(newCharacter('npc', 'A'), { budget: creationBudget([]), catalogue: [], abilities: [] }).running).toEqual({ sides: 6, modifier: 0 });
+    expect(slow(1)).toEqual({ sides: 8, modifier: 0 });
+    expect(slow(-1)).toEqual({ sides: 4, modifier: 0 });
+  });
+
+  it('goes below d4 with a penalty, running modifiers included', () => {
+    expect(slow(-2)).toEqual({ sides: 4, modifier: -1 });
+    expect(slow(-1, -1)).toEqual({ sides: 4, modifier: -1 });
+  });
+});
+
+describe('player of a character', () => {
+  it('is optional, and absent from older sheets', () => {
+    const { player: _player, ...old } = newCharacter('pc', 'A');
+
+    expect(parseCharacter(old).character?.player).toBe('');
+    expect(parseCharacter({ ...old, player: ' Léa ' }).character?.player).toBe('Léa');
   });
 });
