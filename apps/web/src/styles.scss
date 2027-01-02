@@ -48,3 +48,13 @@ h2 {
     background: #fff !important;
   }
 }
+
+// Listes natives : Material y impose un texte foncé, illisible sur le fond sombre.
+html body {
+  --mat-form-field-select-option-text-color: var(--mat-sys-on-surface);
+  --mat-form-field-select-disabled-option-text-color: var(--mat-sys-on-surface-variant);
+}
+
+select option {
+  background-color: var(--mat-sys-surface-container);
+}

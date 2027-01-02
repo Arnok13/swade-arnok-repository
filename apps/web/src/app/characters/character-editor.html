@@ -63,6 +63,11 @@
             }
           </dl>
           <app-status-badge [status]="displayStatus(check, !current.name.trim())" />
+          @if (current.kind === 'pc') {
+            <button matButton="outlined" type="button" data-action="advance" (click)="advance(stepper)">
+              <mat-icon>trending_up</mat-icon>{{ t('progressions.advance') }}
+            </button>
+          }
           <button matButton="filled" type="button" data-action="save" [disabled]="saving()" (click)="save(stepper)">
             <mat-icon>save</mat-icon>{{ t('common.save') }}
           </button>
@@ -259,49 +264,10 @@
           <ng-template matStepLabel>{{ t('editor.steps.edges') }} ({{ current.edges.length }})<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'edges' }" /></ng-template>
           <section data-step="edges" [hidden]="folded()">
             <ng-container *ngTemplateOutlet="granted; context: { $implicit: check.traits.edges }" />
-            <div class="row">
-              <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'edges' }" />
-              <mat-form-field class="category-filter" data-field="edge-category" subscriptSizing="dynamic">
-                <mat-label>{{ t('catalogue.facets.category') }}</mat-label>
-                <mat-select multiple [value]="edgeCategories()" (selectionChange)="edgeCategories.set($event.value)">
-                  <mat-select-trigger>{{ categoryNames(t) }}</mat-select-trigger>
-                  @for (option of categoryOptions(); track option.value) {
-                    <mat-option [value]="option.value"><mat-icon aria-hidden="true">{{ categoryIcon(option.value) }}</mat-icon>{{ option.value || t('catalogue.noCategory') }} ({{ option.count }})</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <mat-slide-toggle data-field="eligible-edges" [checked]="eligibleOnly()" (change)="setEligibleOnly($event.checked)">
-                {{ t('editor.eligibleOnly') }}
-              </mat-slide-toggle>
-            </div>
+            <ng-container *ngTemplateOutlet="edgeFilters; context: { $implicit: 'edges', categories: edgeCategories, toggle: 'eligible-edges' }" />
             <div class="list">
               @for (element of edges(); track element.ref) {
-                <div class="pick" [attr.data-ref]="element.ref" [class.chosen]="current.edges.includes(element.ref)">
-                  <span class="label">{{ element.name }}</span>
-                  <span class="category">
-                    <mat-icon aria-hidden="true">{{ categoryIcon(element.data['category']) }}</mat-icon>
-                    <span>{{ element.data['category'] || t('catalogue.noCategory') }}</span>
-                  </span>
-                  <span class="summary" [class.unmet]="!meets(element)">
-                    @if (!meets(element)) {
-                      <mat-icon role="img" aria-hidden="false" [attr.aria-label]="t('editor.unmet')" [title]="t('editor.unmet')">warning</mat-icon>
-                    }
-                    {{ summary(element, t) }}
-                  </span>
-                  @if (toCheck(element)) {
-                    <span class="granted"><mat-icon aria-hidden="true">help</mat-icon>{{ t('editor.toCheck') }}</span>
-                  }
-                  @if (current.edges.includes(element.ref)) {
-                    <button matButton="filled" type="button" data-action="remove" (click)="toggle('edges', element.ref)">
-                      <mat-icon>remove</mat-icon>{{ t('editor.remove') }}
-                    </button>
-                  } @else {
-                    <button matButton="outlined" type="button" data-action="add" (click)="toggle('edges', element.ref)">
-                      <mat-icon>add</mat-icon>{{ t('editor.take') }}
-                    </button>
-                  }
-                  <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
-                </div>
+                <ng-container *ngTemplateOutlet="edgeRow; context: { $implicit: element, chosen: current.edges.includes(element.ref), row: null }" />
               } @empty {
                 <p class="hint">{{ t('catalogue.empty') }}</p>
               }
@@ -403,31 +369,55 @@
           <section data-step="progressions" [hidden]="folded()">
             <p class="hint">{{ t('progressions.hint') }}</p>
             <p data-field="rank"><strong>{{ t('editor.rank') }}</strong> {{ t('ranks.' + ranks[check.rank]) }} · {{ t('editor.advances') }} : {{ progressionRows().length }}</p>
-            <mat-slide-toggle [checked]="eligibleOnly()" (change)="setEligibleOnly($event.checked)">{{ t('editor.eligibleOnly') }}</mat-slide-toggle>
+            <mat-slide-toggle data-field="eligible-advances" [checked]="eligibleOnly()" (change)="setEligibleOnly($event.checked)">{{ t('editor.eligibleOnly') }}</mat-slide-toggle>
             <ol class="progressions">
               @for (row of progressionRows(); track row.number) {
                 <li [attr.data-progression]="row.number">
                   <span class="label">{{ t('progressions.number', { number: row.number }) }} ({{ t('ranks.' + row.rank) }})</span>
-                  <mat-form-field class="kind" appearance="outline" subscriptSizing="dynamic">
-                    <mat-label>{{ t('progressions.type') }}</mat-label>
-                    <select matNativeControl data-field="type" (change)="setProgressionType($index, $any($event.target).value)">
-                      @for (type of progressionTypes; track type) {
-                        <option [value]="type" [selected]="type === row.type">{{ t('progressions.types.' + type) }}</option>
-                      }
-                    </select>
-                  </mat-form-field>
-                  @for (options of row.choices; track $index; let position = $index) {
-                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                      <mat-label>{{ t('progressions.targets.' + row.type) }}</mat-label>
-                      <select matNativeControl [attr.data-field]="'target' + position" (change)="setProgressionTarget(row.number - 1, position, $any($event.target).value)">
-                        <option value="" [selected]="!row.targets[position]"></option>
-                        @for (option of options; track option.value) {
-                          <option [value]="option.value" [selected]="option.value === row.targets[position]">{{ option.label }}</option>
+                  <div class="fields">
+                    <mat-form-field class="kind" appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ t('progressions.type') }}</mat-label>
+                      <select matNativeControl data-field="type" (change)="setProgressionType($index, $any($event.target).value)">
+                        @for (type of progressionTypes; track type) {
+                          <option [value]="type" [selected]="type === row.type">{{ t('progressions.types.' + type) }}</option>
                         }
                       </select>
                     </mat-form-field>
+                    @for (options of row.choices; track $index; let position = $index) {
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>{{ t('progressions.targets.' + row.type) }}</mat-label>
+                        <select matNativeControl [attr.data-field]="'target' + position" (change)="setProgressionTarget(row.number - 1, position, $any($event.target).value)">
+                          <option value="" [selected]="!row.targets[position]"></option>
+                          @for (option of options; track option.value) {
+                            <option [value]="option.value" [selected]="option.value === row.targets[position]">{{ option.label }}</option>
+                          }
+                        </select>
+                      </mat-form-field>
+                    }
+                  </div>
+                  @if (row.type === 'edge') {
+                    <div class="edge-picker">
+                      @if (pickingFor() === row.number - 1) {
+                        <ng-container *ngTemplateOutlet="edgeFilters; context: { $implicit: 'progressions', categories: advanceCategories, toggle: 'eligible-picker' }" />
+                        <div class="list">
+                          @for (element of row.edgeOptions; track element.ref) {
+                            <ng-container *ngTemplateOutlet="edgeRow; context: { $implicit: element, chosen: element.ref === row.targets[0], row }" />
+                          } @empty {
+                            <p class="hint">{{ t('catalogue.empty') }}</p>
+                          }
+                        </div>
+                      } @else if (row.edge) {
+                        <ng-container *ngTemplateOutlet="edgeRow; context: { $implicit: row.edge, chosen: true, row, taken: true }" />
+                      } @else {
+                        <button matButton="outlined" type="button" data-action="pick-edge" (click)="pickingFor.set(row.number - 1)">
+                          <mat-icon>list</mat-icon>{{ t('progressions.pickEdge') }}
+                        </button>
+                      }
+                    </div>
                   }
-                  @if (row.done) {
+                  @if (row.edge) {
+                    <!-- L'Atout pris s'affiche déjà ci-dessus. -->
+                  } @else if (row.done) {
                     <span class="summary"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ row.done }}</span>
                   } @else {
                     <span class="summary"><mat-icon aria-hidden="true">pending</mat-icon>{{ t('progressions.pending') }}</span>
@@ -536,11 +526,6 @@
                 }
               </ol>
             }
-            @if (current.kind === 'pc') {
-              <button matButton="outlined" type="button" data-action="advance" (click)="advance(stepper)">
-                <mat-icon>trending_up</mat-icon>{{ t('progressions.advance') }}
-              </button>
-            }
             @if (effectLines().length) {
               <h4>{{ t('effects.title') }}</h4>
               <ul>
@@ -628,6 +613,59 @@
     }
   </ng-template>
 
+  <ng-template #edgeFilters let-step let-categories="categories" let-toggle="toggle">
+    <div class="row">
+      <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: step }" />
+      <mat-form-field class="category-filter" data-field="edge-category" subscriptSizing="dynamic">
+        <mat-label>{{ t('catalogue.facets.category') }}</mat-label>
+        <mat-select multiple [value]="categories()" (selectionChange)="categories.set($event.value)">
+          <mat-select-trigger>{{ categoryNames(categories(), t) }}</mat-select-trigger>
+          @for (option of categoryOptions(); track option.value) {
+            <mat-option [value]="option.value"><mat-icon aria-hidden="true">{{ categoryIcon(option.value) }}</mat-icon>{{ option.value || t('catalogue.noCategory') }} ({{ option.count }})</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-slide-toggle [attr.data-field]="toggle" [checked]="eligibleOnly()" (change)="setEligibleOnly($event.checked)">
+        {{ t('editor.eligibleOnly') }}
+      </mat-slide-toggle>
+    </div>
+  </ng-template>
+  <!-- `row` : la progression qui prend l'Atout ; `null` à la création. -->
+  <ng-template #edgeRow let-element let-chosen="chosen" let-row="row" let-taken="taken">
+    <div class="pick" [attr.data-ref]="element.ref" [class.chosen]="chosen">
+      <span class="label">{{ element.name }}</span>
+      <span class="category">
+        <mat-icon aria-hidden="true">{{ categoryIcon(element.data['category']) }}</mat-icon>
+        <span>{{ element.data['category'] || t('catalogue.noCategory') }}</span>
+      </span>
+      <span class="summary" [class.unmet]="!meets(element, row?.holdings)">
+        @if (!meets(element, row?.holdings)) {
+          <mat-icon role="img" aria-hidden="false" [attr.aria-label]="t('editor.unmet')" [title]="t('editor.unmet')">warning</mat-icon>
+        }
+        {{ summary(element, t) }}
+      </span>
+      @if (row && creationOnly(element)) {
+        <span class="granted"><mat-icon aria-hidden="true">block</mat-icon>{{ t('progressions.creationOnly') }}</span>
+      }
+      @if (toCheck(element, row?.holdings)) {
+        <span class="granted"><mat-icon aria-hidden="true">help</mat-icon>{{ t('editor.toCheck') }}</span>
+      }
+      @if (taken) {
+        <button matButton="outlined" type="button" data-action="change" (click)="pickingFor.set(row.number - 1)">
+          <mat-icon>swap_horiz</mat-icon>{{ t('progressions.change') }}
+        </button>
+      } @else if (chosen && !row) {
+        <button matButton="filled" type="button" data-action="remove" (click)="toggle('edges', element.ref)">
+          <mat-icon>remove</mat-icon>{{ t('editor.remove') }}
+        </button>
+      } @else {
+        <button matButton="outlined" type="button" data-action="add" (click)="row ? chooseAdvanceEdge(row.number - 1, element.ref) : toggle('edges', element.ref)">
+          <mat-icon>add</mat-icon>{{ t('editor.take') }}
+        </button>
+      }
+      <ng-container *ngTemplateOutlet="info; context: { $implicit: element }" />
+    </div>
+  </ng-template>
   <ng-template #info let-element>
     @if (element.description) {
       <button matIconButton type="button" [attr.aria-label]="t('editor.describe', { name: element.name })" [attr.aria-expanded]="opened() === element.ref" (click)="toggleDescription(element.ref)">

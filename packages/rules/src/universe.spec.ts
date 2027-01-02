@@ -9,6 +9,7 @@ const valid: UniverseInput = {
   packs: [],
   rules: [{ name: 'Érudits', description: '', effects: [{ target: 'skillPoints', amount: 3 }] }],
   ancestryPoints: 2,
+  backgroundEdgesLater: false,
 };
 
 const codes = (input: unknown) => parseUniverse(input).anomalies.map((a) => a.code);
@@ -27,7 +28,13 @@ describe('parseUniverse', () => {
       packs: [],
       rules: [],
       ancestryPoints: 2,
+      backgroundEdgesLater: false,
     });
+  });
+
+  it('allows Background Edges after creation only when asked to', () => {
+    expect(parseUniverse({ ...valid, backgroundEdgesLater: true }).universe!.backgroundEdgesLater).toBe(true);
+    expect(parseUniverse({ ...valid, backgroundEdgesLater: 'yes' }).universe!.backgroundEdgesLater).toBe(false);
   });
 
   it('drops unknown properties and duplicate companions', () => {

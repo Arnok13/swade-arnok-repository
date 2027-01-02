@@ -38,6 +38,7 @@
     "deleteWarning": "Ses personnages et ses éléments propres le seront aussi.",
     "chooseBackground": "Choisir une image de fond",
     "removeBackground": "Retirer l’image de fond",
+    "backgroundEdgesLater": "Autoriser les Atouts de Background lors des progressions",
     "ancestryPoints": "Total de points d’une ascendance",
     "duplicate": "Dupliquer",
     "duplicateTitle": "Dupliquer « {{ name }} »",
@@ -455,7 +456,8 @@
       "same-skill": "Progression {{ number }} : choisissez deux compétences différentes.",
       "attribute-limit": "Progression {{ number }} : un seul attribut par rang (une progression sur deux au rang Légendaire).",
       "die-max": "Progression {{ number }} : {{ name }} dépasse son maximum.",
-      "hindrance-missing": "Progression {{ number }} : le personnage n’a plus le Handicap {{ name }}."
+      "hindrance-missing": "Progression {{ number }} : le personnage n’a plus le Handicap {{ name }}.",
+      "background-edge": "Progression {{ number }} : {{ name }} est un Atout de Background, réservé à la création."
     }
   },
   "stats": {
@@ -502,6 +504,9 @@
     "statBlocDownloaded": "Presse-papier refusé : le Stat Bloc a été téléchargé."
   },
   "progressions": {
+    "change": "Changer",
+    "pickEdge": "Choisir un Atout",
+    "creationOnly": "Réservé à la création",
     "hint": "La fiche de création se remplit aux étapes précédentes ; chaque progression s’y ajoute, dans l’ordre.",
     "number": "Progression {{ number }}",
     "type": "Nature",

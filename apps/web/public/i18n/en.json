@@ -38,6 +38,7 @@
     "deleteWarning": "Its characters and own elements will be deleted too.",
     "chooseBackground": "Choose a background picture",
     "removeBackground": "Remove the background picture",
+    "backgroundEdgesLater": "Allow Background Edges as advances",
     "ancestryPoints": "Point total of an ancestry",
     "duplicate": "Duplicate",
     "duplicateTitle": "Duplicate “{{ name }}”",
@@ -455,7 +456,8 @@
       "same-skill": "Advance {{ number }}: choose two different skills.",
       "attribute-limit": "Advance {{ number }}: one attribute per rank (every other advance once Legendary).",
       "die-max": "Advance {{ number }}: {{ name }} exceeds its maximum.",
-      "hindrance-missing": "Advance {{ number }}: the character no longer has {{ name }}."
+      "hindrance-missing": "Advance {{ number }}: the character no longer has {{ name }}.",
+      "background-edge": "Advance {{ number }}: {{ name }} is a Background Edge, only available at character creation."
     }
   },
   "stats": {
@@ -502,6 +504,9 @@
     "statBlocDownloaded": "Clipboard refused: the Stat Bloc was downloaded."
   },
   "progressions": {
+    "change": "Change",
+    "pickEdge": "Choose an Edge",
+    "creationOnly": "Character creation only",
     "hint": "Fill in the character as created in the previous steps; each advance is added on top, in order.",
     "number": "Advance {{ number }}",
     "type": "Kind",

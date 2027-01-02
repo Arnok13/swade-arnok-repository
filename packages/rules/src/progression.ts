@@ -51,6 +51,9 @@ export function progressionsOf({ kind, advances, progressions = [] }: Character)
   return [...progressions, ...Array.from({ length: pending }, (): Progression => ({ type: 'pending', targets: [] }))];
 }
 
+/** « Background », et les Atouts Arcanes que Foundry classe à part. */
+export const isBackgroundEdge = ({ data }: CatalogueElement): boolean => /background/i.test(String(data['category'] ?? ''));
+
 const TARGETS: Record<ProgressionType, number> = { pending: 0, edge: 1, skill: 1, skills: 2, attribute: 1, hindrance: 1 };
 
 /** Une progression dont on a choisi la nature et toutes les cibles. */
@@ -63,13 +66,14 @@ export interface ProgressionContext {
   /** Atouts et Handicaps d'ascendance. */
   granted: { edges: readonly string[]; hindrances: readonly string[] };
   powers: readonly string[];
+  backgroundEdgesLater?: boolean;
 }
 
 /** Applique les progressions dans l'ordre, chacune jugée sur la fiche de ce moment. */
 export function applyProgressions(
   created: Effective,
   progressions: readonly Progression[],
-  { catalogue, bonuses, granted, powers }: ProgressionContext,
+  { catalogue, bonuses, granted, powers, backgroundEdgesLater }: ProgressionContext,
 ): { effective: Effective; progressions: AppliedProgression[]; anomalies: Anomaly[] } {
   const effective = structuredClone(created);
   const anomalies: Anomaly[] = [];
@@ -94,6 +98,7 @@ export function applyProgressions(
         return done;
       }
       if (edge.banned) anomalies.push({ code: 'element.banned', severity: 'error', params: { ref, name: edge.name } });
+      if (!backgroundEdgesLater && isBackgroundEdge(edge)) fail('background-edge', edge.name);
       const holdings: Holdings = {
         rank,
         attributes: effective.attributes,

@@ -48,9 +48,9 @@ export class CatalogueService {
   }
 
   async creationContext(universeId: string): Promise<CreationContext> {
-    const { rules } = await this.universe(universeId);
+    const { rules, backgroundEdgesLater } = await this.universe(universeId);
     const { elements, abilities } = await this.catalogue(universeId);
-    return { budget: creationBudget(rules), catalogue: elements, abilities };
+    return { budget: creationBudget(rules), catalogue: elements, abilities, backgroundEdgesLater };
   }
 
   async assertUniverse(universeId: string): Promise<void> {
@@ -114,8 +114,8 @@ export class CatalogueService {
     const universe = mongoose.isValidObjectId(id) ? await this.universes.findById(id).lean() : null;
     if (!universe) throw new NotFoundException();
     // Les univers anciens n'ont pas ces listes, et `lean()` n'applique pas de valeur par défaut.
-    const { companions = [], packs = [], banned = [], versions = [], rules = [], ancestryPoints = 2, coreSkills } = universe;
-    return { companions, packs, banned, versions, rules, ancestryPoints, coreSkills: coreSkills ?? undefined };
+    const { companions = [], packs = [], banned = [], versions = [], rules = [], ancestryPoints = 2, coreSkills, backgroundEdgesLater = false } = universe;
+    return { companions, packs, banned, versions, rules, ancestryPoints, backgroundEdgesLater, coreSkills: coreSkills ?? undefined };
   }
 
   private async own(universeId: string, id: string) {

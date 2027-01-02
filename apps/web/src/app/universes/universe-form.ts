@@ -4,6 +4,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -56,6 +57,7 @@ function ruleGroup({ name, description, effects }: UniverseRule) {
   imports: [
     MatButtonModule,
     MatCardModule,
+    MatCheckboxModule,
     MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
@@ -91,6 +93,7 @@ export class UniverseForm implements OnInit {
     companions: new FormControl<Companion[]>([], { nonNullable: true }),
     packs: new FormControl<PackSource[]>([], { nonNullable: true }),
     ancestryPoints: new FormControl<number>(2, { nonNullable: true }),
+    backgroundEdgesLater: new FormControl(false, { nonNullable: true }),
     rules: new FormArray<ReturnType<typeof ruleGroup>>([]),
   });
 

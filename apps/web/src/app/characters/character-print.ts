@@ -52,7 +52,7 @@ export class CharacterPrint implements OnInit {
     if (!loaded) return undefined;
     this.lang();
     const { universe, catalogue, character } = loaded;
-    const context = { budget: creationBudget(universe.rules), catalogue: catalogue.elements, abilities: catalogue.abilities };
+    const context = { budget: creationBudget(universe.rules), catalogue: catalogue.elements, abilities: catalogue.abilities, backgroundEdgesLater: universe.backgroundEdgesLater };
     const result = validateCharacter(character, context);
     const elements = new Map(catalogue.elements.map((element) => [element.ref, element]));
     const name = (ref: string) => elements.get(ref)?.name ?? ref;

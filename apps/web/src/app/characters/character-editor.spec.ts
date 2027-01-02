@@ -42,7 +42,7 @@ describe('CharacterEditor', () => {
     });
   });
 
-  async function render({ kind = 'pc', existing, extra = [] }: { kind?: string; existing?: Character; extra?: CatalogueElement[] } = {}) {
+  async function render({ kind = 'pc', existing, extra = [], universe = {} }: { kind?: string; existing?: Character; extra?: CatalogueElement[]; universe?: object } = {}) {
     const spend = vi.spyOn(TestBed.inject(SpendConfirmer), 'confirm').mockResolvedValue(true);
     const fixture = TestBed.createComponent(CharacterEditor);
     fixture.componentRef.setInput('id', '7');
@@ -50,7 +50,7 @@ describe('CharacterEditor', () => {
     if (existing) fixture.componentRef.setInput('characterId', 'c1');
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [] });
+    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [], ...universe });
     http.expectOne('/api/universes/7/catalogue').flush({ elements: [...elements, ...extra], abilities, missingSources: [] });
     if (existing) http.expectOne('/api/universes/7/characters/c1').flush({ id: 'c1', ...existing });
     await fixture.whenStable();
@@ -435,6 +435,8 @@ describe('CharacterEditor', () => {
     const { fixture, find, click, name, save } = await render();
 
     await name('Reg');
+    // Le bouton reste à portée, dans le bandeau.
+    expect(find('.sheet-header [data-action="advance"]')).not.toBeNull();
     await click('[data-action="advance"]');
     await choose(fixture, find(field(1, 'type'))!, 'attribute');
     await choose(fixture, find(field(1, 'target0'))!, 'vigor');
@@ -458,6 +460,40 @@ describe('CharacterEditor', () => {
     expect(values(find(field(1, 'target0'))!)).toEqual(['skill:stealth']);
     await choose(fixture, find(field(1, 'type'))!, 'skills');
     expect(values(find(field(1, 'target0'))!)).toEqual(['skill:fighting']);
+  });
+
+  it.each([
+    [false, false],
+    [true, true],
+  ])('offers a Background Edge to a progression only if the universe allows it (%s)', async (backgroundEdgesLater, offered) => {
+    const quick = element('edge', 'Quick', { category: 'Background', requirements: [] });
+    const { fixture, find, click } = await render({ extra: [quick], universe: { backgroundEdgesLater } });
+
+    await click('[data-action="add-progression"]');
+    await choose(fixture, find(field(1, 'type'))!, 'edge');
+
+    expect(find('[data-progression="1"] [data-ref="edge:quick"]') !== null).toBe(offered);
+  });
+
+  it('picks the Edge of a progression in the same table as at creation', async () => {
+    const { fixture, find, click } = await render();
+    const pick = (ref: string) => `[data-progression="1"] [data-ref="${ref}"]`;
+
+    await click('[data-action="add-progression"]');
+    await choose(fixture, find(field(1, 'type'))!, 'edge');
+
+    expect(find(pick('edge:brave'))!.textContent).toContain('Social');
+    // Prérequis non rempli : masqué tant que seuls les accessibles sont montrés.
+    expect(find(pick('edge:swordsman'))).toBeNull();
+    await click('[data-field="eligible-advances"] button');
+    expect(find(pick('edge:swordsman'))!.textContent).toContain('Fighting d8+');
+    await click(`${pick('edge:brave')} [data-action="add"]`);
+
+    // Le choix fait, le tableau se replie sur l'Atout pris.
+    expect(find(pick('edge:swordsman'))).toBeNull();
+    expect(find(pick('edge:brave'))!.textContent).toContain('Brave');
+    await click(`${pick('edge:brave')} [data-action="change"]`);
+    expect(find(pick('edge:swordsman'))).not.toBeNull();
   });
 
   it('gives the rank from the progressions, and removes the last one first', async () => {

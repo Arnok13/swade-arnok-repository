@@ -40,6 +40,8 @@ import {
   type Progression,
   PROGRESSION_TYPES,
   type ProgressionType,
+  type Holdings,
+  isBackgroundEdge,
   progressionsOf,
   rebase,
   type StoredElement,
@@ -183,7 +185,7 @@ export class CharacterEditor implements OnInit {
     () => new Map((this.context()?.catalogue ?? []).map((element) => [element.ref, element.name])),
   );
 
-  protected readonly search = signal<Partial<Record<Step, string>>>({});
+  protected readonly search = signal<Partial<Record<Step | 'progressions', string>>>({});
   /** `undefined` : les PJ ne voient d'abord que ce qu'ils peuvent prendre. */
   private readonly eligible = signal<boolean | undefined>(undefined);
   protected readonly eligibleOnly = computed(() => this.eligible() ?? this.isPlayer());
@@ -222,8 +224,11 @@ export class CharacterEditor implements OnInit {
   );
   protected readonly categoryIcon = categoryIcon;
   protected readonly edgeCategories = signal<string[]>([]);
-  protected categoryNames(t: (key: string) => string): string {
-    return this.edgeCategories()
+  protected readonly advanceCategories = signal<string[]>([]);
+  /** La progression dont le tableau des Atouts est ouvert. */
+  protected readonly pickingFor = signal<number | undefined>(undefined);
+  protected categoryNames(categories: readonly string[], t: (key: string) => string): string {
+    return categories
       .map((category) => category || t('catalogue.noCategory'))
       .join(', ');
   }
@@ -400,6 +405,7 @@ export class CharacterEditor implements OnInit {
         this.themes.background(universe.background);
         this.context.set({
           budget: creationBudget(universe.rules),
+          backgroundEdgesLater: universe.backgroundEdgesLater,
           catalogue: catalogue.elements,
           abilities: catalogue.abilities,
         });
@@ -574,7 +580,7 @@ export class CharacterEditor implements OnInit {
     this.change({ [field]: value });
   }
 
-  protected setSearch(step: Step, value: string): void {
+  protected setSearch(step: Step | 'progressions', value: string): void {
     this.search.update((search) => ({ ...search, [step]: value }));
   }
 
@@ -677,14 +683,14 @@ export class CharacterEditor implements OnInit {
     void this.spend(changes, `${this.nameOf(ref)} ${bought ? dieName(bought.die) : ''}`.trim());
   }
 
-  protected meets(edge: CatalogueElement): boolean {
-    const holdings = this.result()!.creationHoldings;
+  /** `holdings` : ce que le personnage possède à ce moment ; par défaut, à la création. */
+  protected meets(edge: CatalogueElement, holdings: Holdings = this.result()!.creationHoldings): boolean {
     return checkRequirements(edge, holdings, this.elements(), this.isPlayer()).every(({ severity }) => severity !== 'error');
   }
 
   /** Prérequis en texte libre : l'Atout reste proposé, signalé à vérifier. */
-  protected toCheck(edge: CatalogueElement): boolean {
-    const found = checkRequirements(edge, this.result()!.creationHoldings, this.elements(), this.isPlayer());
+  protected toCheck(edge: CatalogueElement, holdings: Holdings = this.result()!.creationHoldings): boolean {
+    const found = checkRequirements(edge, holdings, this.elements(), this.isPlayer());
     return found.some(({ code }) => code === 'requirement.manual') && found.every(({ severity }) => severity !== 'error');
   }
 
@@ -715,14 +721,20 @@ export class CharacterEditor implements OnInit {
         rank: RANKS[rankOfAdvances(index + 1)]!,
         ...progression,
         last: index === steps.length - 1,
-        choices: this.progressionChoices(progression, rankOfAdvances(index + 1), before),
+        choices: this.progressionChoices(progression, before),
+        holdings: { ...before.holdings, rank: rankOfAdvances(index + 1) },
+        edge: progression.type === 'edge' ? this.elements().get(progression.targets[0] ?? '') : undefined,
+        edgeOptions:
+          this.pickingFor() === index && progression.type === 'edge'
+            ? this.advanceEdges(progression, { ...before.holdings, rank: rankOfAdvances(index + 1) })
+            : [],
         done: describeProgression(result.progressions[index]!, words),
       };
     });
   });
 
   /** Les listes à remplir selon la nature de la progression ; une cible déjà choisie reste proposée. */
-  private progressionChoices({ type, targets }: Progression, rank: number, before: ReturnType<typeof validateCharacter>) {
+  private progressionChoices({ type, targets }: Progression, before: ReturnType<typeof validateCharacter>) {
     const { attributes, skills, hindrances } = before.effective;
     const catalogue = this.context()!.catalogue.filter((element) => !element.banned || targets.includes(element.ref));
     const option = (value: string, label: string) => ({ value, label });
@@ -748,20 +760,29 @@ export class CharacterEditor implements OnInit {
     if (type === 'hindrance') {
       return [hindrances.map(({ ref, severity }) => option(ref, `${this.nameOf(ref)} (${this.transloco.translate(`severities.${severity}`)})`))];
     }
-    if (type !== 'edge') return [];
+    return [];
+  }
 
-    const holdings = { ...before.holdings, rank };
-    const held = new Set(before.holdings.edges);
+  protected creationOnly(edge: CatalogueElement): boolean {
+    return !this.context()!.backgroundEdgesLater && isBackgroundEdge(edge);
+  }
+
+  /** Les Atouts qu'une progression peut prendre ; celui déjà pris reste proposé, en tête. */
+  private advanceEdges({ targets }: Progression, holdings: Holdings): CatalogueElement[] {
+    const held = new Set(holdings.edges);
+    const categories = this.advanceCategories();
     const fits = (element: CatalogueElement) =>
       (!held.has(element.ref) || REPEATABLE.includes(element.key)) &&
-      (!this.eligibleOnly() || checkRequirements(element, holdings, this.elements(), true).every(({ severity }) => severity !== 'error'));
-    return [
-      sorted(
-        catalogue
-          .filter((element) => element.kind === 'edge' && (targets.includes(element.ref) || fits(element)))
-          .map((element) => option(element.ref, element.name)),
-      ),
-    ];
+      (!categories.length || categories.includes(categoryOf(element))) &&
+      (!this.eligibleOnly() || (!this.creationOnly(element) && this.meets(element, holdings)));
+    return this.pickable('edge', 'progressions', targets)
+      .filter((element) => targets.includes(element.ref) || fits(element))
+      .sort((first, second) => Number(targets.includes(second.ref)) - Number(targets.includes(first.ref)) || first.name.localeCompare(second.name, 'fr'));
+  }
+
+  protected chooseAdvanceEdge(index: number, ref: string): void {
+    this.setProgressionTarget(index, 0, ref);
+    this.pickingFor.set(undefined);
   }
 
   private setProgressions(progressions: Progression[]): void {
@@ -781,12 +802,14 @@ export class CharacterEditor implements OnInit {
   }
 
   protected removeLastProgression(): void {
+    this.pickingFor.set(undefined);
     this.setProgressions(progressionsOf(this.character()!).slice(0, -1));
   }
 
   protected setProgressionType(index: number, type: string): void {
     const progressions = progressionsOf(this.character()!);
     progressions[index] = { type: type as ProgressionType, targets: [] };
+    this.pickingFor.set(type === 'edge' ? index : undefined);
     this.setProgressions(progressions);
   }
 
@@ -844,7 +867,7 @@ export class CharacterEditor implements OnInit {
   }
 
   /** Éléments proposés : ceux que l'univers autorise, et ceux déjà pris, pour pouvoir les retirer. */
-  private pickable(kind: CatalogueKind, step: Step, chosen: readonly string[]): CatalogueElement[] {
+  private pickable(kind: CatalogueKind, step: Step | 'progressions', chosen: readonly string[]): CatalogueElement[] {
     const search = fold(this.search()[step] ?? '');
     return (this.context()?.catalogue ?? []).filter(
       (element, index, all) =>

@@ -15,7 +15,7 @@ const ENGINE_CODES = [
   'requirement.rank', 'requirement.attribute', 'requirement.skill', 'requirement.edge', 'requirement.hindrance',
   'requirement.power', 'requirement.any', 'requirement.manual', 'ability.not-allowed',
   'advance.pending', 'advance.skill-below', 'advance.skill-not-below', 'advance.same-skill', 'advance.attribute-limit',
-  'advance.die-max', 'advance.hindrance-missing',
+  'advance.die-max', 'advance.hindrance-missing', 'advance.background-edge',
 ];
 
 describe('translation files', () => {

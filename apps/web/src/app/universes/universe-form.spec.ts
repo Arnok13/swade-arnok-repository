@@ -72,6 +72,7 @@ describe('UniverseForm', () => {
       companions: [],
       packs: [],
       ancestryPoints: 2,
+      backgroundEdgesLater: false,
       rules: [{ name: 'Érudits', description: '', effects: [{ target: 'skillPoints', amount: 1 }] }],
     });
     request.flush({ id: '1', ...request.request.body });
@@ -110,6 +111,7 @@ describe('UniverseForm', () => {
       companions: ['scifi'],
       packs: [],
       ancestryPoints: 2,
+      backgroundEdgesLater: true,
       rules: [{ name: 'Malédiction', description: '', effects: [{ target: 'freeEdges', amount: 2 }] }],
     };
     http.expectOne({ method: 'GET', url: '/api/universes/7' }).flush(universe);

@@ -14,6 +14,8 @@ export interface CreationContext {
   catalogue: readonly CatalogueElement[];
   /** Capacités, absentes du catalogue, qui portent les bonus des ascendances. */
   abilities: readonly StoredElement[];
+  /** Règle d'univers : Atouts de Background permis en progression. */
+  backgroundEdgesLater?: boolean;
 }
 
 export interface CreationResult extends Assessment {
@@ -159,6 +161,7 @@ export function validateCharacter(character: Character, context: CreationContext
     bonuses: traits,
     granted: traits,
     powers: character.powers,
+    backgroundEdgesLater: context.backgroundEdgesLater,
   });
   const { effective } = advanced;
   prerequisites.push(...advanced.anomalies);

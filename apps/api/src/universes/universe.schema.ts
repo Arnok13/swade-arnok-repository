@@ -27,6 +27,7 @@ export const universeSchema = new mongoose.Schema<UniverseRecord>(
     packs: [{ type: String }],
     rules: [rule],
     ancestryPoints: { type: Number },
+    backgroundEdgesLater: { type: Boolean },
     logo: { type: String },
     background: { type: String, select: false },
     backgroundVersion: { type: Number },

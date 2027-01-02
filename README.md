@@ -71,6 +71,7 @@ Menu **Univers**, puis **Nouvel univers**.
 | Compagnons | Ajouter le contenu Fantasy ou Science-fiction au livre de base. |
 | Compendiums de mes mondes | Choisir ceux que cet univers utilise. |
 | Total de points d'une ascendance | Pour les ascendances que vous composez (2 par défaut). |
+| Atouts de Background en progression | Interdits par défaut ; cochez la case pour les autoriser. |
 | Règles d'univers | Vos règles maison. Elles peuvent changer les points d'attributs, de compétences, les Atouts gratuits ou le maximum de points de Handicaps, ou rester un simple rappel. |
 
 > Si les capacités d'une ascendance sont rangées dans un compendium à part, sélectionnez **les deux compendiums**.
@@ -115,7 +116,7 @@ N'oubliez pas de cliquer sur **Enregistrer**.
 
 #### Faire progresser un personnage
 
-Sur la feuille, cliquez sur **Faire progresser** (ou, à l'étape Progressions, sur **Ajouter une progression**), puis choisissez :
+Dans le bandeau du haut, cliquez sur **Faire progresser** (ou, à l'étape Progressions, sur **Ajouter une progression**), puis choisissez :
 
 - un nouvel Atout ;
 - une compétence égale ou supérieure à son attribut lié ;
@@ -123,7 +124,7 @@ Sur la feuille, cliquez sur **Faire progresser** (ou, à l'étape Progressions, 
 - un attribut, une seule fois par Rang (une progression sur deux au rang Légendaire) ;
 - un Handicap : réduire un Majeur en Mineur ou supprimer un Mineur.
 
-Les étapes précédentes restent la fiche **telle que créée** ; les progressions s'y ajoutent dans l'ordre, et le Rang en découle. Les prérequis sont jugés au moment de la progression. Pour créer un personnage déjà expérimenté, ajoutez autant de progressions qu'il en faut. Seule la dernière peut être retirée.
+Les étapes précédentes restent la fiche **telle que créée** ; les progressions s'y ajoutent dans l'ordre, et le Rang en découle. Les prérequis sont jugés au moment de la progression. Les Atouts de Background (Atouts Arcanes compris) sont réservés à la création, sauf si l'univers coche « Autoriser les Atouts de Background lors des progressions ». Pour créer un personnage déjà expérimenté, ajoutez autant de progressions qu'il en faut. Seule la dernière peut être retirée.
 
 Les PNJ n'ont ni Rang ni progressions.
 

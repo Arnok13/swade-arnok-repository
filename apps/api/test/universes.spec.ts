@@ -91,6 +91,7 @@ describe('/api/universes', () => {
       id: expect.any(String),
       description: '',
       ancestryPoints: 2,
+      backgroundEdgesLater: false,
       ...ferremont,
       rules: [{ ...ferremont.rules[0], description: '' }],
     });
@@ -126,7 +127,7 @@ describe('/api/universes', () => {
     const characters = async (id: string) => (await api().get(`/api/universes/${id}/characters`).expect(200)).body;
 
     beforeAll(async () => {
-      original = (await api().post('/api/universes').send({ ...ferremont, name: 'Source', ancestryPoints: 3 })).body.id;
+      original = (await api().post('/api/universes').send({ ...ferremont, name: 'Source', ancestryPoints: 3, backgroundEdgesLater: true })).body.id;
       const url = `/api/universes/${original}`;
       await api().put(`${url}/logo`).send({ logo: image }).expect(204);
       await api().put(`${url}/background`).send({ image }).expect(204);

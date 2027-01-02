@@ -26,6 +26,8 @@ const catalogue = [
   edge('Brave'),
   edge('Seasoned Only', [{ type: 'rank', value: 1 }]),
   edge('Sharpshooter', [{ type: 'skill', selector: 'shooting', value: 6 }]),
+  element('edge', 'Quick', { category: 'Background', requirements: [] }),
+  element('edge', 'Wizard', { category: 'Arcane Background', requirements: [] }),
   element('hindrance', 'Greedy', { severity: 'either' }),
   element('hindrance', 'Blind', { severity: 'major' }),
 ];
@@ -122,6 +124,17 @@ describe('progressions', () => {
     expect(advanceCodes([sharp, step('skills', SHOOTING, THIEVERY)])).toEqual(['requirement.skill']);
     // Acheté à la création, il reste jugé au rang Novice.
     expect(advanceCodes([brave, brave, brave, brave], { edges: [ref('edge', 'seasoned-only')] })).toEqual(['requirement.rank']);
+  });
+
+  it('keeps Background Edges for character creation, unless the universe allows them later', () => {
+    const quick = ref('edge', 'quick');
+    const taken = [step('edge', quick), step('edge', ref('edge', 'wizard'))];
+
+    expect(advanceCodes(taken)).toEqual(['advance.background-edge', 'advance.background-edge']);
+    expect(advanceCodes([], { edges: [quick] })).toEqual([]);
+    const { character } = parseCharacter({ ...newCharacter('pc', 'Riko'), progressions: taken, advances: 2 });
+    const allowed = validateCharacter(character!, { ...context, backgroundEdgesLater: true });
+    expect(allowed.anomalies.map(({ code }) => code)).not.toContain('advance.background-edge');
   });
 
   it('is unfinished while a progression is not detailed', () => {

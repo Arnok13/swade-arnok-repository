@@ -28,6 +28,14 @@ node --version
 npm --version
 ```
 
+Sous Windows, si PowerShell répond que « l'exécution de scripts est désactivée sur ce système », autorisez les scripts pour votre compte (sans droits d'administrateur), puis recommencez :
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+Les scripts présents sur votre ordinateur peuvent alors s'exécuter ; ceux téléchargés d'Internet doivent rester signés. Si vous préférez ne rien changer, ou si votre entreprise l'interdit, utilisez l'**Invite de commandes** (`cmd`), ou tapez `npm.cmd` à la place de `npm`.
+
 ### Installer Docker
 
 - **Windows** : installez [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), ou tapez dans PowerShell :
@@ -40,12 +48,27 @@ npm --version
 - **macOS** : installez [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) en choisissant la version de votre processeur (Apple ou Intel).
 - **Linux** : installez [Docker Engine](https://docs.docker.com/engine/install/) avec le module Compose, puis [autorisez votre compte](https://docs.docker.com/engine/install/linux-postinstall/) à utiliser Docker sans `sudo`.
 
-Lancez Docker Desktop une première fois, attendez qu'il soit prêt, puis vérifiez :
+### Démarrer Docker Desktop
+
+Docker doit être démarré avant `npm start`.
+
+- **Windows** : ouvrez le menu Démarrer, tapez « Docker Desktop » et lancez-le.
+- **macOS** : ouvrez **Docker** depuis le dossier Applications.
+- **Linux** (Docker Engine) : `sudo systemctl start docker`.
+
+Au premier lancement de Docker Desktop, acceptez les conditions d'utilisation ; la création d'un compte n'est pas nécessaire. Attendez que l'indication **Engine running** apparaisse en bas à gauche de la fenêtre. Vous pouvez ensuite la fermer : Docker continue de fonctionner, son icône (une baleine) restant dans la zone de notification.
+
+Pour ne plus avoir à le lancer, cochez dans Docker Desktop **Settings > General > Start Docker Desktop when you sign in to your computer**.
+
+Vérifiez ensuite :
 
 ```sh
 docker --version
 docker compose version
+docker info
 ```
+
+`docker info` échoue tant que Docker n'est pas démarré.
 
 Docker Desktop est gratuit pour un usage personnel ; ses conditions sont différentes pour les grandes entreprises.
 
@@ -59,13 +82,17 @@ npm install
 
 ## Lancement
 
-Démarrez Docker Desktop, puis :
+Démarrez Docker Desktop, ouvrez un terminal **dans le dossier du projet** (`cd swade-arnok-repository`), puis :
 
 ```sh
 npm start
 ```
 
+Toutes les commandes `npm` et `docker compose` de cette page se lancent depuis ce dossier.
+
 La commande démarre MongoDB (dans Docker), compile le projet et lance l'application. Attendez le message « Application disponible », puis ouvrez <http://localhost:4200>.
+
+> **Laissez le terminal ouvert** tant que vous utilisez l'application : le fermer l'arrête. Vous pouvez le réduire dans la barre des tâches.
 
 Le premier lancement est plus long : Docker télécharge l'image MongoDB.
 
@@ -140,7 +167,10 @@ npm start -w @swade-repo/api
 
 | Symptôme | Solution |
 | --- | --- |
-| `npm start` échoue sur `docker compose` | Démarrez Docker Desktop et attendez qu'il soit prêt. |
+| « l’exécution de scripts est désactivée sur ce système » (`npm.ps1`) | Voir [Installer Node.js](#installer-nodejs). |
+| « Could not read package.json » (`ENOENT`) | Le terminal n'est pas dans le dossier du projet : `cd swade-arnok-repository`, puis relancez la commande. |
+| `npm start` échoue sur `docker compose` | [Démarrez Docker Desktop](#démarrer-docker-desktop) et attendez qu'il soit prêt. |
+| Le navigateur ne peut pas se connecter à `localhost:4200` | L'application n'est pas démarrée : lancez `npm start`, attendez « Application disponible » et laissez le terminal ouvert. |
 | Port 4200 ou 27017 déjà utilisé | Fermez le programme qui l'occupe, ou changez `PORT` (pour l'application). |
 | « Ce dossier ne contient pas de données Foundry VTT » | Indiquez le dossier qui contient `Data` (« User Data Path » dans Foundry). |
 | Un module ou un monde manque à l'analyse | Vérifiez qu'il utilise SWADE et contient un compendium d'objets utiles à la création (l'équipement seul n'est pas listé). |

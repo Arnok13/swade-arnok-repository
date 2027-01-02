@@ -347,14 +347,9 @@ button[class*='severity-'] {
   margin-bottom: 0.5rem;
 }
 
-.progressions .kind {
-  width: 22rem;
-  max-width: 100%;
-}
-
+// Une progression : son titre, puis ses listes côte à côte, puis ce qu'elle apporte.
 .progressions li {
-  display: list-item;
-  margin-bottom: 0.75rem;
+  margin-bottom: 1rem;
 
   > * {
     display: inline-flex;
@@ -362,5 +357,43 @@ button[class*='severity-'] {
     gap: 0.25rem;
     margin-right: 0.75rem;
     vertical-align: middle;
+  }
+
+  > .label,
+  > .fields {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+  }
+
+  > .fields {
+    gap: 0.75rem;
+  }
+}
+
+// Les listes de cibles se resserrent pour rester à côté de la nature.
+.progressions li > .edge-picker {
+  display: block;
+  margin-block: 0.5rem;
+  margin-right: 0;
+
+  // La liste des progressions est en retrait : les colonnes se resserrent pour tenir sur une ligne.
+  .pick .label {
+    flex-basis: 11rem;
+  }
+
+  .pick .summary {
+    min-width: 4rem;
+  }
+}
+
+.progressions .fields mat-form-field {
+  flex: 1 1 10rem;
+  min-width: 0;
+  max-width: 14rem;
+
+  &.kind {
+    flex: 0 1 22rem;
+    max-width: 100%;
   }
 }

@@ -36,6 +36,8 @@ export interface UniverseInput {
   rules: UniverseRule[];
   /** Total de points d'une ascendance composée ; 2 dans la règle de base. */
   ancestryPoints?: number;
+  /** Autorise les Atouts de Background en progression ; par défaut, la création seulement. */
+  backgroundEdgesLater?: boolean;
 }
 
 export const ANCESTRY_POINTS = 2;
@@ -102,6 +104,7 @@ export function parseUniverse(input: unknown): { universe?: UniverseInput; anoma
       packs: [...new Set(packs as PackSource[])],
       rules,
       ancestryPoints,
+      backgroundEdgesLater: input['backgroundEdgesLater'] === true,
     },
     anomalies: [],
   };
