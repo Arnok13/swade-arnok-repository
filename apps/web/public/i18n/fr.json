@@ -339,7 +339,8 @@
       "edges": "Atouts",
       "powers": "Pouvoirs",
       "abilities": "Capacités",
-      "story": "Description et histoire"
+      "story": "Description et histoire",
+      "progressions": "Progressions"
     },
     "next": "Étape suivante",
     "previous": "Étape précédente",
@@ -446,6 +447,15 @@
     },
     "ability": {
       "not-allowed": "{{ name }} : capacité réservée, à accorder par le MJ."
+    },
+    "advance": {
+      "pending": "{{ points }} progression(s) à préciser.",
+      "skill-below": "Progression {{ number }} : {{ name }} est sous son attribut lié ; prenez « Deux compétences ».",
+      "skill-not-below": "Progression {{ number }} : {{ name }} n’est pas sous son attribut lié.",
+      "same-skill": "Progression {{ number }} : choisissez deux compétences différentes.",
+      "attribute-limit": "Progression {{ number }} : un seul attribut par rang (une progression sur deux au rang Légendaire).",
+      "die-max": "Progression {{ number }} : {{ name }} dépasse son maximum.",
+      "hindrance-missing": "Progression {{ number }} : le personnage n’a plus le Handicap {{ name }}."
     }
   },
   "stats": {
@@ -490,5 +500,32 @@
     "statBloc": "Copier le Stat Bloc",
     "statBlocCopied": "Stat Bloc copié : collez-le dans votre document.",
     "statBlocDownloaded": "Presse-papier refusé : le Stat Bloc a été téléchargé."
+  },
+  "progressions": {
+    "hint": "La fiche de création se remplit aux étapes précédentes ; chaque progression s’y ajoute, dans l’ordre.",
+    "number": "Progression {{ number }}",
+    "type": "Nature",
+    "add": "Ajouter une progression",
+    "advance": "Faire progresser",
+    "pending": "À préciser",
+    "types": {
+      "pending": "À choisir",
+      "edge": "Nouvel Atout",
+      "skill": "Une compétence (à partir de son attribut)",
+      "skills": "Deux compétences (sous leur attribut)",
+      "attribute": "Un attribut",
+      "hindrance": "Un Handicap"
+    },
+    "targets": {
+      "edge": "Atout",
+      "skill": "Compétence",
+      "skills": "Compétence",
+      "attribute": "Attribut",
+      "hindrance": "Handicap"
+    },
+    "removed": "Suppression de {{ name }}",
+    "reduced": "{{ name }} réduit en Mineur",
+    "half": "Rachat de {{ name }} (1/2)",
+    "and": "et"
   }
 }

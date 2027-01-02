@@ -19,7 +19,7 @@
             @if (current.occupation) {
               <span>{{ current.occupation }}</span>
             }
-            <span class="hint">{{ t('characters.kinds.' + current.kind) }} · {{ t('ranks.' + ranks[current.rank]) }}</span>
+            <span class="hint">{{ t('characters.kinds.' + current.kind) }}@if (current.kind === 'pc') { · {{ t('ranks.' + ranks[check.rank]) }}}</span>
           </div>
           <dl class="budgets">
             <div data-choice="ancestry" [class.missing]="!current.ancestry">
@@ -101,14 +101,6 @@
             </mat-form-field>
             </div>
             </div>
-            <div class="row">
-              <mat-form-field class="advances" data-field="advances">
-                <mat-label>{{ t('editor.advances') }}</mat-label>
-                <input matInput type="number" min="0" max="100" step="1" [value]="current.advances" (input)="setAdvances($any($event.target).value)" />
-              </mat-form-field>
-              <span data-field="rank"><strong>{{ t('editor.rank') }}</strong> {{ t('ranks.' + ranks[current.rank]) }}</span>
-            </div>
-
             <h3>{{ t('editor.ancestry') }}</h3>
             <div class="list">
             @for (element of ancestries(); track element.ref) {
@@ -405,6 +397,55 @@
             }
           </section>
         </mat-step>
+        @if (isPlayer()) {
+        <mat-step [completed]="false">
+          <ng-template matStepLabel>{{ t('editor.steps.progressions') }}<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'progressions' }" /></ng-template>
+          <section data-step="progressions" [hidden]="folded()">
+            <p class="hint">{{ t('progressions.hint') }}</p>
+            <p data-field="rank"><strong>{{ t('editor.rank') }}</strong> {{ t('ranks.' + ranks[check.rank]) }} · {{ t('editor.advances') }} : {{ progressionRows().length }}</p>
+            <mat-slide-toggle [checked]="eligibleOnly()" (change)="setEligibleOnly($event.checked)">{{ t('editor.eligibleOnly') }}</mat-slide-toggle>
+            <ol class="progressions">
+              @for (row of progressionRows(); track row.number) {
+                <li [attr.data-progression]="row.number">
+                  <span class="label">{{ t('progressions.number', { number: row.number }) }} ({{ t('ranks.' + row.rank) }})</span>
+                  <mat-form-field class="kind" appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ t('progressions.type') }}</mat-label>
+                    <select matNativeControl data-field="type" (change)="setProgressionType($index, $any($event.target).value)">
+                      @for (type of progressionTypes; track type) {
+                        <option [value]="type" [selected]="type === row.type">{{ t('progressions.types.' + type) }}</option>
+                      }
+                    </select>
+                  </mat-form-field>
+                  @for (options of row.choices; track $index; let position = $index) {
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ t('progressions.targets.' + row.type) }}</mat-label>
+                      <select matNativeControl [attr.data-field]="'target' + position" (change)="setProgressionTarget(row.number - 1, position, $any($event.target).value)">
+                        <option value="" [selected]="!row.targets[position]"></option>
+                        @for (option of options; track option.value) {
+                          <option [value]="option.value" [selected]="option.value === row.targets[position]">{{ option.label }}</option>
+                        }
+                      </select>
+                    </mat-form-field>
+                  }
+                  @if (row.done) {
+                    <span class="summary"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ row.done }}</span>
+                  } @else {
+                    <span class="summary"><mat-icon aria-hidden="true">pending</mat-icon>{{ t('progressions.pending') }}</span>
+                  }
+                  @if (row.last) {
+                    <button matButton type="button" data-action="remove-progression" (click)="removeLastProgression()">
+                      <mat-icon>remove</mat-icon>{{ t('editor.remove') }}
+                    </button>
+                  }
+                </li>
+              }
+            </ol>
+            <button matButton="outlined" type="button" data-action="add-progression" (click)="addProgression()">
+              <mat-icon>add</mat-icon>{{ t('progressions.add') }}
+            </button>
+          </section>
+        </mat-step>
+        }
         <mat-step [completed]="false">
           <ng-template matStepLabel>{{ t('editor.steps.story') }}<ng-container *ngTemplateOutlet="stepMark; context: { $implicit: 'story' }" /></ng-template>
           <section data-step="story" [hidden]="folded()">
@@ -427,9 +468,9 @@
           <mat-icon>{{ folded() ? 'unfold_more' : 'unfold_less' }}</mat-icon>{{ t(folded() ? 'editor.unfold' : 'editor.fold') }}
         </button>
         <span class="position">
-          {{ stepper.selectedIndex + 1 }} / {{ stepNames.length }} · {{ t('editor.steps.' + stepNames[stepper.selectedIndex]) }}
+          {{ stepper.selectedIndex + 1 }} / {{ stepNames().length }} · {{ t('editor.steps.' + stepNames()[stepper.selectedIndex]) }}
         </span>
-        <button matButton="filled" type="button" data-action="next" [disabled]="stepper.selectedIndex >= stepNames.length - 1" (click)="stepper.selectedIndex = reachable(stepper.selectedIndex, 1)">
+        <button matButton="filled" type="button" data-action="next" [disabled]="stepper.selectedIndex >= stepNames().length - 1" (click)="stepper.selectedIndex = reachable(stepper.selectedIndex, 1)">
           <mat-icon>arrow_downward</mat-icon>{{ t('editor.next') }}
         </button>
       </nav>
@@ -462,7 +503,7 @@
               }
               <div>
                 <h3>{{ current.name.trim() || t('editor.blank') }}</h3>
-                <p>{{ t('characters.kinds.' + current.kind) }} · {{ t('ranks.' + ranks[current.rank]) }}@if (current.ancestry) { · {{ names().get(current.ancestry) ?? current.ancestry }}}</p>
+                <p>{{ t('characters.kinds.' + current.kind) }}@if (current.kind === 'pc') { · {{ t('ranks.' + ranks[check.rank]) }}}@if (current.ancestry) { · {{ names().get(current.ancestry) ?? current.ancestry }}}</p>
                 @if (current.kind === 'pc' && current.player) {
                   <p><strong>{{ t('editor.player') }} :</strong> {{ current.player }}</p>
                 }
@@ -473,7 +514,7 @@
             </div>
             <p>
               @for (attribute of attributeNames; track attribute) {
-                <span class="granted"><strong>{{ t('attributes.' + attribute) }}</strong> {{ dieName(current.attributes[attribute]) }} {{ mark('attribute', attribute) }}</span>
+                <span class="granted"><strong>{{ t('attributes.' + attribute) }}</strong> {{ dieName(recap.attributes[attribute]) }} {{ mark('attribute', attribute) }}</span>
               }
             </p>
             <p>
@@ -486,6 +527,19 @@
               @if (recap[line]) {
                 <p><strong>{{ t('editor.steps.' + line) }} :</strong> {{ recap[line] }}</p>
               }
+            }
+            @if (recap.progressions.length) {
+              <h4>{{ t('editor.steps.progressions') }}</h4>
+              <ol data-field="taken">
+                @for (line of recap.progressions; track $index) {
+                  <li>{{ line }}</li>
+                }
+              </ol>
+            }
+            @if (current.kind === 'pc') {
+              <button matButton="outlined" type="button" data-action="advance" (click)="advance(stepper)">
+                <mat-icon>trending_up</mat-icon>{{ t('progressions.advance') }}
+              </button>
             }
             @if (effectLines().length) {
               <h4>{{ t('effects.title') }}</h4>

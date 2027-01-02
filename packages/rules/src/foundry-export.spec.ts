@@ -103,4 +103,14 @@ describe('export to Foundry VTT', () => {
 
     expect(toFoundryActor(character, validateCharacter(character, context), context, () => undefined).missing).toEqual(['Sluggish', 'Stealth']);
   });
+
+  it('lists the progressions, and writes the sheet they lead to', () => {
+    const { actor } = exported({ advances: 1, progressions: [{ type: 'attribute', targets: ['spirit'] }] });
+
+    expect(actor.system['advances']).toEqual({
+      mode: 'expanded',
+      list: [{ id: 'adv00001', type: 3, notes: '<p>Âme d6</p>', sort: 1, planned: false, rank: 0 }],
+    });
+    expect(actor.system['attributes']).toMatchObject({ spirit: { die: { sides: 6 } } });
+  });
 });

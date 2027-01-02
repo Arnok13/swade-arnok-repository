@@ -3,6 +3,7 @@ import { arcaneRules } from './arcane.js';
 import { type CatalogueElement, elementRef } from './catalogue.js';
 import type { Attribute, Character } from './character.js';
 import type { CreationContext, CreationResult, InPlayEffect } from './creation.js';
+import { describeProgression, type ProgressionWords } from './progression.js';
 
 /**
  * Traductions et résumés du Torgan Stat Bloc. Les résumés viennent d'ouvrages officiels : ils
@@ -28,6 +29,7 @@ const ATTRIBUTE_COLUMNS: [Attribute, string][] = [
   ['smarts', 'Int'],
   ['vigor', 'Vig'],
 ];
+const ATTRIBUTE_NAMES: Record<Attribute, string> = { agility: 'Agilité', smarts: 'Intellect', spirit: 'Âme', strength: 'Force', vigor: 'Vigueur' };
 const ARCANA: Record<string, { name: string; skill: string }> = {
   magic: { name: 'Magie', skill: 'spellcasting' },
   miracles: { name: 'Miracles', skill: 'faith' },
@@ -77,7 +79,7 @@ function split(name: string): { base: string; detail?: string } {
 
 /**
  * Profil au format Torgan.net, à coller dans un Google Doc (`html`) ou en texte brut.
- * Les armes, l'équipement et le détail des Progressions ne sont pas encore saisis.
+ * Les armes et l'équipement ne sont pas encore saisis.
  */
 export function toStatBloc(
   character: Character,
@@ -93,6 +95,7 @@ export function toStatBloc(
   const translate = (words: Record<string, string> | undefined, name: string) => words?.[plain(name)] ?? name;
   const skillName = (ref: string) => translate(lexicon.skills, catalogue.get(ref)?.name ?? ref.split(':')[1]!);
 
+  const { effective } = result;
   const edges = known(result.holdings.edges);
   const arcana = (edge: CatalogueElement) =>
     edge.key.startsWith('arcane-background') ? ARCANA[edge.key.slice('arcane-background-'.length).replace(/[()]/g, '')] : undefined;
@@ -145,9 +148,9 @@ export function toStatBloc(
 
   const ancestry = character.ancestry ? catalogue.get(character.ancestry) : undefined;
   if (ancestry) {
-    blocks.push(
-      paragraph(`${label('Ascendance')} ${escape(translate(lexicon.ancestries, ancestry.name))}.\t${label('Rang')} ${RANK_NAMES[character.rank]}.`),
-    );
+    // Un PNJ n'a pas de rang.
+    const rank = isPlayer ? `\t${label('Rang')} ${RANK_NAMES[result.rank]}.` : '';
+    blocks.push(paragraph(`${label('Ascendance')} ${escape(translate(lexicon.ancestries, ancestry.name))}.${rank}`));
   }
 
   const { sides, modifier } = result.running;
@@ -156,7 +159,7 @@ export function toStatBloc(
 
   const attributes = ATTRIBUTE_COLUMNS.map(([key]) => {
     const { permanent, situational } = modified((effect) => effect.trait === 'attribute' && effect.key === key);
-    return escape(die(character.attributes[key], permanent) + situational);
+    return escape(die(effective.attributes[key], permanent) + situational);
   });
   blocks.push(paragraph(`\t${ATTRIBUTE_COLUMNS.map(([, short]) => bold(short)).join('\t')}`));
   blocks.push(paragraph(`\t${attributes.join('\t')}`));
@@ -165,7 +168,7 @@ export function toStatBloc(
   const rerolls = edges
     .map((edge) => plain(edge.description.replace(/<[^>]+>/g, ' ')))
     .filter((text) => text.includes('free reroll'));
-  const dice = { ...result.starts.skills, ...Object.fromEntries(character.skills.map(({ ref, die }) => [ref, die])) };
+  const dice = effective.skills;
   const skills = Object.entries(dice)
     .map(([ref, value]) => {
       const key = ref.split(':')[1]!;
@@ -183,7 +186,7 @@ export function toStatBloc(
       const { base, detail } = split(hindrance.name);
       const name = translate(lexicon.hindrances, base);
       const severity =
-        character.hindrances.find(({ ref }) => ref === hindrance.ref)?.severity ?? result.traits.severities[hindrance.ref] ?? 'minor';
+        effective.hindrances.find(({ ref }) => ref === hindrance.ref)?.severity ?? result.traits.severities[hindrance.ref] ?? 'minor';
       // La gravité ne se précise que si elle était au choix.
       const parts = [detail, hindrance.data['severity'] === 'either' ? (severity === 'major' ? 'Majeur' : 'Mineur') : undefined].filter(Boolean);
       return { name, html: escape(parts.length ? `${name} (${parts.join(', ')})` : name) };
@@ -245,7 +248,7 @@ export function toStatBloc(
     .sort(byName)
     .map(({ name }) => `${label(`(+C) ${name}`)} ${escape(lexicon.actions?.[name] ?? '[effet à compléter]')}.`);
   const background = backgrounds[0];
-  const smarts = character.attributes.smarts;
+  const smarts = effective.attributes.smarts;
   const powers = known(result.powers.all)
     .sort(byName)
     .map((power) => {
@@ -264,6 +267,23 @@ export function toStatBloc(
       return `${label(`(C) ${name}`)} ${summary ? escape(lowerFirst(summary, lexicon)) : '[résumé non répertorié — à compléter manuellement]'}`;
     });
   section('Réactions', reactions);
+
+  // Progressions, dans l'ordre où elles ont été prises.
+  const words: ProgressionWords = {
+    name: (ref) => {
+      const element = catalogue.get(ref);
+      if (!element) return ref;
+      if (element.kind === 'edge') return edgeName(element);
+      return element.kind === 'skill' ? skillName(ref) : translate(lexicon.hindrances, split(element.name).base);
+    },
+    attribute: (key) => ATTRIBUTE_NAMES[key as Attribute],
+    removed: (name) => `Suppression de ${name}`,
+    reduced: (name) => `${name} réduit en Mineur`,
+    half: (name) => `Rachat de ${name} (1/2)`,
+    and: 'et',
+  };
+  const taken = result.progressions.map((progression) => describeProgression(progression, words)).filter(Boolean);
+  if (taken.length) section('Progressions', [`${escape(taken.join(', '))}.`]);
 
   const html = `<div style="font-size:11pt;">${blocks.join('\n')}</div>`;
   const text = html

@@ -1,7 +1,8 @@
 import { bonusesOf, modifiersOf, rollsOf } from './ancestry.js';
 import { arcaneRules } from './arcane.js';
-import { ATTRIBUTES, type CatalogueElement, elementRef, RANKS, type StoredElement } from './catalogue.js';
-import type { Character } from './character.js';
+import { ATTRIBUTES, type CatalogueElement, elementRef, type StoredElement } from './catalogue.js';
+import type { Attribute, Character } from './character.js';
+import { describeProgression, type ProgressionWords } from './progression.js';
 import { changesOf, type EffectTerms, type Modifier, ROLL_KEYS, type RollModifier, STAT_KEYS, variant } from './content.js';
 import type { CreationContext, CreationResult } from './creation.js';
 
@@ -31,7 +32,10 @@ export interface FoundryActor {
 
 type Severity = NonNullable<EffectTerms['severity']>;
 
+const ATTRIBUTE_NAMES: Record<Attribute, string> = { agility: 'Agilité', smarts: 'Intellect', spirit: 'Âme', strength: 'Force', vigor: 'Vigueur' };
 const STARTING_FUNDS = 500;
+/** Types de progression du système SWADE (`ADVANCE_TYPE`). */
+const ADVANCE_TYPES = { edge: 0, skill: 1, skills: 2, attribute: 3, hindrance: 4 } as const;
 
 /**
  * Acteur à importer dans Foundry VTT. Les statistiques sont laissées au système, qui les
@@ -65,6 +69,24 @@ export function toFoundryActor(
     items.push(item);
     return item;
   };
+  const words: ProgressionWords = {
+    name: (ref) => catalogue.get(ref)?.name ?? ref,
+    attribute: (key) => ATTRIBUTE_NAMES[key as Attribute],
+    removed: (name) => `Suppression de ${name}`,
+    reduced: (name) => `${name} réduit en Mineur`,
+    half: (name) => `Rachat de ${name} (1/2)`,
+    and: 'et',
+  };
+  const advanceList = result.progressions
+    .filter((progression) => progression.changes.length)
+    .map((progression) => ({
+      id: `adv${String(progression.number).padStart(5, '0')}`,
+      type: ADVANCE_TYPES[progression.type as keyof typeof ADVANCE_TYPES],
+      notes: html(describeProgression(progression, words)),
+      sort: progression.number,
+      planned: false,
+      rank: progression.rank,
+    }));
   const held = (ref: string) => {
     const element = catalogue.get(ref);
     return element && add(element);
@@ -82,7 +104,7 @@ export function toFoundryActor(
     const element = catalogue.get(ref);
     if (!element) continue;
     const severity =
-      character.hindrances.find((hindrance) => hindrance.ref === ref)?.severity ??
+      result.effective.hindrances.find((hindrance) => hindrance.ref === ref)?.severity ??
       result.traits.severities[ref] ??
       (element.data['severity'] === 'major' ? 'major' : 'minor');
     const item = add(element, severity);
@@ -90,7 +112,7 @@ export function toFoundryActor(
   }
   for (const ref of new Set(result.holdings.edges)) held(ref);
 
-  const dice = { ...result.starts.skills, ...Object.fromEntries(character.skills.map(({ ref, die }) => [ref, die])) };
+  const dice = result.effective.skills;
   const skills: [FoundryItem, number][] = [];
   for (const [ref, die] of Object.entries(dice)) {
     const item = held(ref);
@@ -112,7 +134,7 @@ export function toFoundryActor(
         attributes: Object.fromEntries(
           ATTRIBUTES.map((attribute) => [
             attribute,
-            { die: dieFor(character.attributes[attribute], added.attributes.get(attribute) ?? 0), 'wild-die': { sides: 6 } },
+            { die: dieFor(result.effective.attributes[attribute], added.attributes.get(attribute) ?? 0), 'wild-die': { sides: 6 } },
           ]),
         ),
         details: {
@@ -124,7 +146,8 @@ export function toFoundryActor(
           autoCalcToughness: true,
           autoCalcParry: true,
         },
-        advances: { mode: 'legacy', value: character.advances, rank: RANKS[character.rank] },
+        // Foundry déduit le nombre et le rang de la liste.
+        advances: { mode: 'expanded', list: advanceList },
         ...powerPoints(result, catalogue, items),
         ...(character.kind === 'npc' && { wildcard: character.wildcard }),
       },

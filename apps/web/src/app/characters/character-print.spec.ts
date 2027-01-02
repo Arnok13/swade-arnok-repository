@@ -48,7 +48,7 @@ describe('CharacterPrint', () => {
 
     expect(document.documentElement.dataset['theme']).toBe('horror');
     const text = page.textContent!.replace(/\s+/g, ' ');
-    for (const expected of ['Orth', 'Reg', 'Stealth* (Agilité) d8', 'Compétence par défaut de l’univers', 'Unskilled Attempt d4−2', 'PNJ', 'Rang : Novice · Progressions : 0', 'Course d6', 'Greedy (Majeur)', 'Wants more.', 'Allure −1 — Greedy', 'Born in the mud.']) {
+    for (const expected of ['Orth', 'Reg', 'Stealth* (Agilité) d8', 'Compétence par défaut de l’univers', 'Unskilled Attempt d4−2', 'PNJ', 'Course d6', 'Greedy (Majeur)', 'Wants more.', 'Allure −1 — Greedy', 'Born in the mud.']) {
       expect(text).toContain(expected);
     }
     expect(page.querySelector('.skills sup')!.textContent).toBe('*');
@@ -64,6 +64,7 @@ describe('CharacterPrint', () => {
 
     const text = page.textContent!.replace(/\s+/g, ' ');
     expect(text).toContain('Joueur : Léa');
+    expect(text).toContain('Rang : Novice · Progressions : 0');
     // La ligne à remplir disparaît quand le nom est connu.
     expect(page.querySelector('.player span')!.classList).not.toContain('blank');
     expect(text).not.toContain('PJ');

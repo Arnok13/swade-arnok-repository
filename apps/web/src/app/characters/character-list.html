@@ -23,7 +23,7 @@
         <mat-card-content>
           <span class="kind">{{ t('characters.kinds.' + character.kind) }}</span>
           <a class="name" [routerLink]="character.id">{{ character.name }}</a>
-          <span class="details">{{ character.ancestry }} · {{ t('ranks.' + ranks[character.rank]) }}</span>
+          <span class="details">{{ character.ancestry }}@if (character.kind === 'pc') { · {{ t('ranks.' + ranks[character.rank]) }}}</span>
           <app-status-badge [status]="character.status" />
           <a matIconButton [routerLink]="character.id" [attr.aria-label]="t('common.edit')"><mat-icon>edit</mat-icon></a>
           <button matIconButton type="button" data-action="delete" [attr.aria-label]="t('common.delete')" (click)="remove(character)">

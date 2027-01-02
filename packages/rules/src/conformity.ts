@@ -20,7 +20,7 @@ export interface Assessment {
 export const BLANKET: readonly string[] = ['ability.not-allowed'];
 
 /** Ce qu'il reste à remplir : permis par les règles, mais la fiche n'est pas terminée. */
-const UNFINISHED = ['attributes.unspent', 'skills.unspent', 'edges.unused', 'hindrances.unused', 'heritage.missing', 'power.count-unused'];
+const UNFINISHED = ['attributes.unspent', 'skills.unspent', 'edges.unused', 'hindrances.unused', 'heritage.missing', 'power.count-unused', 'advance.pending'];
 
 /** Désigne un écart précis, chiffres compris : s'il change, la dérogation ne vaut plus. */
 export function anomalyId({ code, params = {} }: Anomaly): string {

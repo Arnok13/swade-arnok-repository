@@ -35,6 +35,12 @@ import {
   displayStatus,
   STORY_MAX_LENGTH,
   rankOfAdvances,
+  describeProgression,
+  isDetailed,
+  type Progression,
+  PROGRESSION_TYPES,
+  type ProgressionType,
+  progressionsOf,
   rebase,
   type StoredElement,
   type Universe,
@@ -44,7 +50,7 @@ import {
   STATS,
 } from '@swade-repo/rules';
 import { Clipboard, FileDownload } from './file-download';
-import { dieName, runningName, signed, UNSKILLED } from './format';
+import { dieName, progressionWords, runningName, signed, UNSKILLED } from './format';
 import { forkJoin, of } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
 import { ThemeService } from '../core/themes';
@@ -59,6 +65,10 @@ import { StatusBadge } from './status-badge';
 
 type Severity = 'minor' | 'major';
 type Step = 'identity' | 'hindrances' | 'attributes' | 'skills' | 'edges' | 'powers' | 'abilities';
+const STEPS = ['identity', 'hindrances', 'attributes', 'skills', 'edges', 'powers', 'abilities', 'progressions', 'story'] as const;
+type StepName = (typeof STEPS)[number];
+/** Atouts que l'on peut prendre plusieurs fois. */
+const REPEATABLE = ['new-powers', 'power-points'];
 
 
 /** Capacités que l'on peut attribuer : ascendance et capacités spéciales, dont les monstrueuses. */
@@ -114,7 +124,8 @@ export class CharacterEditor implements OnInit {
   protected readonly ranks = RANKS;
   protected readonly displayStatus = displayStatus;
   /** Dans l'ordre des `mat-step` du gabarit. */
-  protected readonly stepNames = ['identity', 'hindrances', 'attributes', 'skills', 'edges', 'powers', 'abilities', 'story'] as const;
+  protected readonly stepNames = computed(() => STEPS.filter((step) => step !== 'progressions' || this.isPlayer()));
+  protected readonly progressionTypes = PROGRESSION_TYPES;
   protected readonly storyFields = ['appearance', 'backstory'] as const;
   protected readonly storyMaxLength = STORY_MAX_LENGTH;
   protected readonly dieName = dieName;
@@ -244,7 +255,7 @@ export class CharacterEditor implements OnInit {
     if (!result) return [];
     const held = result.powers.all;
     const { available } = result.powers;
-    const rank = this.character()!.rank;
+    const rank = result.rank;
     return this.pickable('power', 'powers', held)
       .filter(
         (element) =>
@@ -349,7 +360,8 @@ export class CharacterEditor implements OnInit {
     if (!character || !result) return undefined;
     this.lang();
     const names = (refs: string[]) => refs.map((ref) => this.nameOf(ref)).join(', ');
-    const dice = { ...result.starts.skills, ...Object.fromEntries(character.skills.map(({ ref, die }) => [ref, die])) };
+    const dice = result.effective.skills;
+    const words = this.words();
     const all = this.context()?.abilities ?? [];
     return {
       skills: Object.entries(dice)
@@ -357,8 +369,10 @@ export class CharacterEditor implements OnInit {
         .sort((first, second) => first.localeCompare(second, 'fr'))
         .concat(`${UNSKILLED.name} ${UNSKILLED.die}`)
         .join(', '),
-      hindrances: names([...result.traits.hindrances, ...character.hindrances.map(({ ref }) => ref)]),
-      edges: names([...result.traits.edges, ...character.edges]),
+      attributes: result.effective.attributes,
+      progressions: result.progressions.map((progression) => describeProgression(progression, words) || this.transloco.translate('progressions.pending')),
+      hindrances: names([...result.traits.hindrances, ...result.effective.hindrances.map(({ ref }) => ref)]),
+      edges: names([...result.traits.edges, ...result.effective.edges]),
       powers: names(result.powers.all),
       abilities: [
         ...this.ancestryAbilities(),
@@ -465,12 +479,12 @@ export class CharacterEditor implements OnInit {
   protected reachable(from: number, direction: 1 | -1): number {
     let index = from + direction;
     // La première et la dernière étape ne sont jamais vides : la boucle s'arrête avant de sortir.
-    while (index > 0 && index < this.stepNames.length - 1 && this.isEmptyStep(this.stepNames[index]!)) index += direction;
+    while (index > 0 && index < this.stepNames().length - 1 && this.isEmptyStep(this.stepNames()[index]!)) index += direction;
     return index;
   }
 
   /** Rien à choisir ni à revoir ; l'étape reste accessible par son titre. */
-  private isEmptyStep(step: (typeof this.stepNames)[number]): boolean {
+  private isEmptyStep(step: StepName): boolean {
     const character = this.character()!;
     const result = this.result()!;
     if (!this.isPlayer()) return false;
@@ -480,15 +494,20 @@ export class CharacterEditor implements OnInit {
       return !character.edges.length && result.points.edges.free <= 0 && gained - spent < 2;
     }
     if (step === 'powers') return !result.powers.all.length && !this.hasArcane();
+    if (step === 'progressions') return !progressionsOf(character).length;
     return step === 'abilities' && !character.abilities.length && !this.abilitiesWaived();
   }
 
   /** « done » : complète ; « none » : rien à choisir ; sinon il reste à faire. */
-  protected stepState(step: (typeof this.stepNames)[number]): 'done' | 'none' | undefined {
+  protected stepState(step: StepName): 'done' | 'none' | undefined {
     const character = this.character()!;
     const result = this.result()!;
     const done = (complete: boolean) => (complete ? ('done' as const) : undefined);
     if (step === 'identity') return done(!!character.name.trim() && !!character.ancestry);
+    if (step === 'progressions') {
+      const taken = progressionsOf(character);
+      return taken.length ? done(taken.every(isDetailed)) : 'none';
+    }
     if (step === 'story') return done(!!character.appearance.trim() && !!character.backstory.trim());
     // Un PNJ n'a pas de points à dépenser : une étape est remplie dès qu'on y a choisi quelque chose.
     if (!this.isPlayer()) {
@@ -659,13 +678,13 @@ export class CharacterEditor implements OnInit {
   }
 
   protected meets(edge: CatalogueElement): boolean {
-    const holdings = this.result()!.holdings;
+    const holdings = this.result()!.creationHoldings;
     return checkRequirements(edge, holdings, this.elements(), this.isPlayer()).every(({ severity }) => severity !== 'error');
   }
 
   /** Prérequis en texte libre : l'Atout reste proposé, signalé à vérifier. */
   protected toCheck(edge: CatalogueElement): boolean {
-    const found = checkRequirements(edge, this.result()!.holdings, this.elements(), this.isPlayer());
+    const found = checkRequirements(edge, this.result()!.creationHoldings, this.elements(), this.isPlayer());
     return found.some(({ code }) => code === 'requirement.manual') && found.every(({ severity }) => severity !== 'error');
   }
 
@@ -675,9 +694,108 @@ export class CharacterEditor implements OnInit {
     void this.spend({ [list]: next }, this.nameOf(ref));
   }
 
-  protected setAdvances(value: string): void {
-    const advances = Math.max(0, Math.min(100, Math.trunc(Number(value) || 0)));
-    this.change({ advances, rank: rankOfAdvances(advances) });
+  private words() {
+    return progressionWords((key, params) => this.transloco.translate(key, params), (ref) => this.nameOf(ref));
+  }
+
+  /** Une ligne par progression, avec les choix possibles au moment où elle est prise. */
+  protected readonly progressionRows = computed(() => {
+    const character = this.character();
+    const context = this.context();
+    const result = this.result();
+    if (!character || !context || !result) return [];
+    this.lang();
+    const words = this.words();
+    const steps = progressionsOf(character);
+
+    return steps.map((progression, index) => {
+      const before = validateCharacter({ ...character, progressions: steps.slice(0, index), advances: index }, context);
+      return {
+        number: index + 1,
+        rank: RANKS[rankOfAdvances(index + 1)]!,
+        ...progression,
+        last: index === steps.length - 1,
+        choices: this.progressionChoices(progression, rankOfAdvances(index + 1), before),
+        done: describeProgression(result.progressions[index]!, words),
+      };
+    });
+  });
+
+  /** Les listes à remplir selon la nature de la progression ; une cible déjà choisie reste proposée. */
+  private progressionChoices({ type, targets }: Progression, rank: number, before: ReturnType<typeof validateCharacter>) {
+    const { attributes, skills, hindrances } = before.effective;
+    const catalogue = this.context()!.catalogue.filter((element) => !element.banned || targets.includes(element.ref));
+    const option = (value: string, label: string) => ({ value, label });
+    const sorted = (options: { value: string; label: string }[]) => options.sort((first, second) => first.label.localeCompare(second.label, 'fr'));
+    const skillOptions = (fits: (die: number | undefined, linked: number) => boolean, other?: string) =>
+      sorted(
+        catalogue
+          .filter((element) => element.kind === 'skill' && element.ref !== other)
+          .filter((element) => {
+            const linked = attributes[element.data['attribute'] as Attribute] ?? 4;
+            return targets.includes(element.ref) || fits(skills[element.ref], linked);
+          })
+          .map((element) => option(element.ref, skills[element.ref] ? `${element.name} (${dieName(skills[element.ref]!)})` : element.name)),
+      );
+    const raisable = (die: number | undefined, linked: number) => die !== undefined && die >= linked && die < 12;
+    const below = (die: number | undefined, linked: number) => die === undefined || die < linked;
+
+    if (type === 'skill') return [skillOptions(raisable)];
+    if (type === 'skills') return [skillOptions(below, targets[1]), skillOptions(below, targets[0])];
+    if (type === 'attribute') {
+      return [ATTRIBUTES.map((key) => option(key, `${this.transloco.translate(`attributes.${key}`)} (${dieName(attributes[key])})`))];
+    }
+    if (type === 'hindrance') {
+      return [hindrances.map(({ ref, severity }) => option(ref, `${this.nameOf(ref)} (${this.transloco.translate(`severities.${severity}`)})`))];
+    }
+    if (type !== 'edge') return [];
+
+    const holdings = { ...before.holdings, rank };
+    const held = new Set(before.holdings.edges);
+    const fits = (element: CatalogueElement) =>
+      (!held.has(element.ref) || REPEATABLE.includes(element.key)) &&
+      (!this.eligibleOnly() || checkRequirements(element, holdings, this.elements(), true).every(({ severity }) => severity !== 'error'));
+    return [
+      sorted(
+        catalogue
+          .filter((element) => element.kind === 'edge' && (targets.includes(element.ref) || fits(element)))
+          .map((element) => option(element.ref, element.name)),
+      ),
+    ];
+  }
+
+  private setProgressions(progressions: Progression[]): void {
+    const advances = progressions.length;
+    this.change({ progressions, advances, rank: rankOfAdvances(advances) });
+  }
+
+  protected addProgression(): void {
+    this.setProgressions([...progressionsOf(this.character()!), { type: 'pending', targets: [] }]);
+  }
+
+  /** Depuis la feuille : ajoute une progression et ouvre son étape. */
+  protected advance(stepper: MatStepper): void {
+    this.addProgression();
+    this.folded.set(false);
+    afterNextRender(() => (stepper.selectedIndex = this.stepNames().indexOf('progressions')), { injector: this.injector });
+  }
+
+  protected removeLastProgression(): void {
+    this.setProgressions(progressionsOf(this.character()!).slice(0, -1));
+  }
+
+  protected setProgressionType(index: number, type: string): void {
+    const progressions = progressionsOf(this.character()!);
+    progressions[index] = { type: type as ProgressionType, targets: [] };
+    this.setProgressions(progressions);
+  }
+
+  protected setProgressionTarget(index: number, position: number, value: string): void {
+    const progressions = progressionsOf(this.character()!);
+    const targets = [...progressions[index]!.targets];
+    targets[position] = value;
+    progressions[index] = { type: progressions[index]!.type, targets: targets.filter(Boolean) };
+    this.setProgressions(progressions);
   }
 
   /** Une capacité peut changer les dés de départ : les points achetés sont conservés. */

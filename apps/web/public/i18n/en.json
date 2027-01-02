@@ -339,7 +339,8 @@
       "edges": "Edges",
       "powers": "Powers",
       "abilities": "Abilities",
-      "story": "Description and background"
+      "story": "Description and background",
+      "progressions": "Advances"
     },
     "next": "Next step",
     "previous": "Previous step",
@@ -446,6 +447,15 @@
     },
     "ability": {
       "not-allowed": "{{ name }}: restricted ability, to be granted by the GM."
+    },
+    "advance": {
+      "pending": "{{ points }} advance(s) to be chosen.",
+      "skill-below": "Advance {{ number }}: {{ name }} is below its linked attribute; take “Two skills”.",
+      "skill-not-below": "Advance {{ number }}: {{ name }} is not below its linked attribute.",
+      "same-skill": "Advance {{ number }}: choose two different skills.",
+      "attribute-limit": "Advance {{ number }}: one attribute per rank (every other advance once Legendary).",
+      "die-max": "Advance {{ number }}: {{ name }} exceeds its maximum.",
+      "hindrance-missing": "Advance {{ number }}: the character no longer has {{ name }}."
     }
   },
   "stats": {
@@ -490,5 +500,32 @@
     "statBloc": "Copy the Stat Bloc",
     "statBlocCopied": "Stat Bloc copied: paste it into your document.",
     "statBlocDownloaded": "Clipboard refused: the Stat Bloc was downloaded."
+  },
+  "progressions": {
+    "hint": "Fill in the character as created in the previous steps; each advance is added on top, in order.",
+    "number": "Advance {{ number }}",
+    "type": "Kind",
+    "add": "Add an advance",
+    "advance": "Advance the character",
+    "pending": "To be chosen",
+    "types": {
+      "pending": "To be chosen",
+      "edge": "New Edge",
+      "skill": "One skill (at or above its attribute)",
+      "skills": "Two skills (below their attribute)",
+      "attribute": "One attribute",
+      "hindrance": "One Hindrance"
+    },
+    "targets": {
+      "edge": "Edge",
+      "skill": "Skill",
+      "skills": "Skill",
+      "attribute": "Attribute",
+      "hindrance": "Hindrance"
+    },
+    "removed": "{{ name }} removed",
+    "reduced": "{{ name }} reduced to Minor",
+    "half": "{{ name }} bought off (1/2)",
+    "and": "and"
   }
 }

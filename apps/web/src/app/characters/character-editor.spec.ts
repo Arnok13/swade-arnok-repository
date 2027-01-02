@@ -212,7 +212,7 @@ describe('CharacterEditor', () => {
     expect(button('previous').disabled).toBe(true);
     await click(`${bar} [data-action="next"]`);
 
-    expect(find(bar)!.textContent).toContain('2 / 8');
+    expect(find(bar)!.textContent).toContain('2 / 9');
     expect(find(bar)!.textContent).toContain('Handicaps');
     expect(button('previous').disabled).toBe(false);
   });
@@ -278,8 +278,8 @@ describe('CharacterEditor', () => {
   });
 
   it.each([
-    ['pc', false, '8 / 8'],
-    ['pc', true, '5 / 8'],
+    ['pc', false, '9 / 9'],
+    ['pc', true, '5 / 9'],
     ['npc', false, '5 / 8'],
   ])('skips the steps with nothing to choose (%s, hindrance points: %s)', async (kind, points, expected) => {
     const { page, find, click, row, fixture } = await render({ kind });
@@ -291,7 +291,7 @@ describe('CharacterEditor', () => {
     await click(`${bar} [data-action="next"]`);
     expect(find(bar)!.textContent).toContain(expected);
     await click(`${bar} [data-action="previous"]`);
-    expect(find(bar)!.textContent).toContain('4 / 8');
+    expect(find(bar)!.textContent).toContain('4 / ');
   });
 
   it('takes the name in the identity step, and shows it in the header', async () => {
@@ -316,7 +316,7 @@ describe('CharacterEditor', () => {
     await click('[data-action="save"]');
     await fixture.whenStable();
 
-    expect(find(bar)!.textContent).toContain('1 / 8');
+    expect(find(bar)!.textContent).toContain('1 / 9');
     expect(document.activeElement).toBe(find('[data-field="name"] input'));
     http.expectNone((request) => request.method !== 'GET');
     fixture.nativeElement.remove();
@@ -423,17 +423,60 @@ describe('CharacterEditor', () => {
     expect(find('section[data-step="hindrances"]')!.hidden).toBe(false);
   });
 
-  it('computes the rank from the number of advances', async () => {
-    const { fixture, page, name, save, find } = await render();
+  const choose = async (fixture: { whenStable(): Promise<unknown> }, select: HTMLElement, value: string) => {
+    (select as HTMLSelectElement).value = value;
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  };
+  const field = (number: number, name: string) => `[data-progression="${number}"] [data-field="${name}"]`;
+  const values = (select: HTMLElement) => [...(select as HTMLSelectElement).options].map(({ value }) => value).filter(Boolean);
+
+  it('makes a character progress, one choice at a time', async () => {
+    const { fixture, find, click, name, save } = await render();
 
     await name('Reg');
-    const input = page.querySelector<HTMLInputElement>('[data-field="advances"] input')!;
-    input.value = '9';
-    input.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
+    await click('[data-action="advance"]');
+    await choose(fixture, find(field(1, 'type'))!, 'attribute');
+    await choose(fixture, find(field(1, 'target0'))!, 'vigor');
 
-    expect(find('[data-field="rank"]')?.textContent).toContain('Vétéran');
-    expect((await save()).body).toMatchObject({ advances: 9, rank: 2 });
+    expect(find('[data-progression="1"]')!.textContent).toContain('Vigueur d6');
+    // La liste montre le choix fait.
+    expect((find(field(1, 'target0')) as HTMLSelectElement).value).toBe('vigor');
+    expect(find('[data-field="sheet"]')!.textContent).toContain('Vigueur d6');
+    expect((await save()).body).toMatchObject({
+      advances: 1,
+      attributes: { vigor: 4 },
+      progressions: [{ type: 'attribute', targets: ['vigor'] }],
+    });
+  });
+
+  it('offers what fits the moment of each progression', async () => {
+    const { fixture, find, click } = await render();
+
+    await click('[data-action="add-progression"]');
+    await choose(fixture, find(field(1, 'type'))!, 'skill');
+    expect(values(find(field(1, 'target0'))!)).toEqual(['skill:stealth']);
+    await choose(fixture, find(field(1, 'type'))!, 'skills');
+    expect(values(find(field(1, 'target0'))!)).toEqual(['skill:fighting']);
+  });
+
+  it('gives the rank from the progressions, and removes the last one first', async () => {
+    const { find, click, page } = await render();
+
+    for (let number = 0; number < 4; number++) await click('[data-action="add-progression"]');
+
+    expect(find('[data-field="rank"]')!.textContent).toContain('Aguerri');
+    expect(page.querySelectorAll('[data-action="remove-progression"]')).toHaveLength(1);
+    await click('[data-action="remove-progression"]');
+    expect(find('[data-field="rank"]')!.textContent).toContain('Novice');
+  });
+
+  it('gives a non-player character neither rank nor progressions', async () => {
+    const { find, page } = await render({ kind: 'npc' });
+
+    expect(find('[data-step="progressions"]')).toBeNull();
+    expect(find('[data-action="advance"]')).toBeNull();
+    expect(page.querySelector('.sheet-header')!.textContent).not.toContain('Novice');
   });
 
   it('gives abilities freely to a non-player character', async () => {

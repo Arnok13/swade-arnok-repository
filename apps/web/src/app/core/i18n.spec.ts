@@ -14,6 +14,8 @@ const ENGINE_CODES = [
   'power.not-available', 'power.package-incomplete', 'power.count-unknown', 'power.count-exceeded', 'power.count-unused',
   'requirement.rank', 'requirement.attribute', 'requirement.skill', 'requirement.edge', 'requirement.hindrance',
   'requirement.power', 'requirement.any', 'requirement.manual', 'ability.not-allowed',
+  'advance.pending', 'advance.skill-below', 'advance.skill-not-below', 'advance.same-skill', 'advance.attribute-limit',
+  'advance.die-max', 'advance.hindrance-missing',
 ];
 
 describe('translation files', () => {

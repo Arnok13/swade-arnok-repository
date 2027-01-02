@@ -18,6 +18,7 @@ import {
   STATS,
   type Universe,
   validateCharacter,
+  describeProgression,
 } from '@swade-repo/rules';
 import { forkJoin } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
@@ -25,7 +26,7 @@ import { ThemeService } from '../core/themes';
 import { UniverseApi } from '../universes/universe-api';
 import { UniverseLogo } from '../universes/universe-logo';
 import { CharacterApi } from './character-api';
-import { dieName, runningName, signed, UNSKILLED } from './format';
+import { dieName, progressionWords, runningName, signed, UNSKILLED } from './format';
 
 /** Feuille à imprimer, ou à enregistrer en PDF depuis la fenêtre d'impression. */
 @Component({
@@ -66,9 +67,10 @@ export class CharacterPrint implements OnInit {
       const group = (STATS as readonly string[]).includes(trait) ? 'stats' : 'effects.traits';
       return this.transloco.translate(`${group}.${trait}`);
     };
-    const dice = { ...result.starts.skills, ...Object.fromEntries(character.skills.map(({ ref, die }) => [ref, die])) };
+    const dice = result.effective.skills;
+    const words = progressionWords((key, params) => this.transloco.translate(key, params), name);
     const severity = (ref: string) =>
-      character.hindrances.find((hindrance) => hindrance.ref === ref)?.severity ?? result.traits.severities[ref];
+      result.effective.hindrances.find((hindrance) => hindrance.ref === ref)?.severity ?? result.traits.severities[ref];
     const abilities = [
       ...result.traits.abilities,
       ...character.abilities.flatMap((id) => catalogue.abilities.find((ability) => (ability.foundryId ?? ability.id) === id) ?? []),
@@ -82,9 +84,10 @@ export class CharacterPrint implements OnInit {
       waived: result.status === 'waived',
       stats: result.stats,
       running: runningName(result.running),
-      rank: RANKS[character.rank]!,
+      rank: RANKS[result.rank]!,
+      progressions: result.progressions.map((progression) => describeProgression(progression, words)).filter(Boolean),
       ancestry: character.ancestry ? name(character.ancestry) : '',
-      attributes: ATTRIBUTES.map((attribute) => ({ attribute, die: dieName(character.attributes[attribute]) })),
+      attributes: ATTRIBUTES.map((attribute) => ({ attribute, die: dieName(result.effective.attributes[attribute]) })),
       unskilled: UNSKILLED,
       skills: Object.entries(dice)
         .map(([ref, die]) => ({ name: name(ref), attribute: String(elements.get(ref)?.data['attribute'] ?? ''), die: dieName(die), core: !!elements.get(ref) && isCoreSkill(elements.get(ref)!) }))

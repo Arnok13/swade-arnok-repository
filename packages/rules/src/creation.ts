@@ -4,6 +4,7 @@ import { ATTRIBUTES, type CatalogueElement, elementRef, RANKS, type StoredElemen
 import type { Attribute, Character } from './character.js';
 import { type Anomaly, assess, type Assessment } from './conformity.js';
 import { type Modifier, type RollModifier, type RollTrait, type Stat, STATS } from './content.js';
+import { type AppliedProgression, applyProgressions, type Effective, isDetailed, progressionsOf, rankOfAdvances } from './progression.js';
 import { checkRequirements, type Holdings } from './requirements.js';
 import type { CreationBudget } from './universe.js';
 
@@ -22,8 +23,14 @@ export interface CreationResult extends Assessment {
   powers: { granted: string[]; all: string[]; available?: string[] };
   /** Dés obtenus sans dépense. */
   starts: { attributes: Character['attributes']; skills: Record<string, number> };
-  /** Ce que possède le personnage, pour juger les prérequis d'un Atout proposé. */
+  /** Ce que possède le personnage, progressions comprises. */
   holdings: Holdings;
+  /** Ce qu'il possédait à la création, pour juger les prérequis d'un Atout qu'on y prend. */
+  creationHoldings: Holdings;
+  /** La fiche après les progressions. */
+  effective: Effective;
+  progressions: AppliedProgression[];
+  rank: number;
   /** Effets qui pèsent sur le personnage, avec leur cause. */
   effects: InPlayEffect[];
   /** Statistiques dérivées, sans équipement. `toughness` comprend l'armure naturelle. */
@@ -138,8 +145,28 @@ export function validateCharacter(character: Character, context: CreationContext
     }
   }
 
+  // Progressions, appliquées à la fiche de création
+  const steps = progressionsOf(character);
+  const rank = rankOfAdvances(steps.length);
+  const created: Effective = {
+    attributes: character.attributes,
+    skills: Object.fromEntries(dice),
+    edges: [...character.edges],
+    hindrances: character.hindrances,
+  };
+  const advanced = applyProgressions(created, steps, {
+    catalogue,
+    bonuses: traits,
+    granted: traits,
+    powers: character.powers,
+  });
+  const { effective } = advanced;
+  prerequisites.push(...advanced.anomalies);
+  const pending = steps.filter((progression) => !isDetailed(progression)).length;
+  if (pending) creation.push(warning('advance.pending', { points: pending }));
+
   // Pouvoirs imposés par les Atouts Arcanes
-  const arcane = [...character.edges, ...traits.edges].filter((ref) => catalogue.get(ref)?.data['isArcaneBackground']);
+  const arcane = [...effective.edges, ...traits.edges].filter((ref) => catalogue.get(ref)?.data['isArcaneBackground']);
   const powers = context.catalogue.filter((element) => element.kind === 'power');
   const backgrounds = arcane.map((ref) => {
     const edge = catalogue.get(ref)!;
@@ -152,17 +179,20 @@ export function validateCharacter(character: Character, context: CreationContext
 
   // Atouts et prérequis
   const chosenEdges = character.edges.flatMap((ref) => find(ref) ?? []);
-  const holdings: Holdings = {
-    rank: character.rank,
-    attributes: character.attributes,
-    skills: dice,
-    edges: [...character.edges, ...traits.edges],
-    hindrances: [...character.hindrances.map((hindrance) => hindrance.ref), ...traits.hindrances],
+  const holdingsOf = (sheet: Effective, at: number): Holdings => ({
+    rank: at,
+    attributes: sheet.attributes,
+    skills: new Map(Object.entries(sheet.skills)),
+    edges: [...sheet.edges, ...traits.edges],
+    hindrances: [...sheet.hindrances.map((hindrance) => hindrance.ref), ...traits.hindrances],
     powers: allPowers,
-  };
+  });
+  // Un Atout pris à la création se juge sur la fiche de création, au rang Novice.
+  const creationHoldings = holdingsOf(created, 0);
   for (const edge of chosenEdges) {
-    prerequisites.push(...checkRequirements(edge, holdings, catalogue, isPlayer));
+    prerequisites.push(...checkRequirements(edge, creationHoldings, catalogue, isPlayer));
   }
+  const holdings = holdingsOf(effective, rank);
 
   // Pouvoirs
   const chosenPowers = allPowers.flatMap((ref) => find(ref) ?? []);
@@ -172,13 +202,13 @@ export function validateCharacter(character: Character, context: CreationContext
   // Les pouvoirs imposés ou fournis par un lot s'obtiennent quel que soit leur rang.
   const exempt = new Set([...granted, ...packages.flat()]);
   for (const power of chosenPowers) {
-    if (!exempt.has(power.ref) && RANKS.indexOf(power.data['rank'] as (typeof RANKS)[number]) > character.rank) {
+    if (!exempt.has(power.ref) && RANKS.indexOf(power.data['rank'] as (typeof RANKS)[number]) > rank) {
       creation.push(error('power.rank', { ref: power.ref, name: power.name }));
     }
   }
   prerequisites.push(...unavailablePowers(backgrounds, chosenPowers));
   creation.push(...incompletePackages(backgrounds, allPowers, catalogue));
-  creation.push(...powerCount(backgrounds, character, allPowers.length));
+  creation.push(...powerCount(backgrounds, effective.edges, allPowers.length));
 
   // Dépenses
   const free = context.budget.freeEdges + traits.freeEdges;
@@ -202,9 +232,9 @@ export function validateCharacter(character: Character, context: CreationContext
     if (points > 0) creation.push(warning(code, { points }));
   }
 
-  const effects = effectsInPlay(character, traits, holdings, catalogue);
+  const effects = effectsInPlay(effective.hindrances, traits, holdings, catalogue);
 
-  const stats = derivedStats(character, dice, effects);
+  const stats = derivedStats(effective, holdings.skills, effects);
 
   return {
     ...assess(character.kind, isPlayer ? [...prerequisites, ...creation] : prerequisites, character.waivers),
@@ -217,6 +247,10 @@ export function validateCharacter(character: Character, context: CreationContext
       skills: startSkills,
     },
     holdings,
+    creationHoldings,
+    effective,
+    progressions: advanced.progressions,
+    rank,
     effects,
     stats,
     running: runningDie(stats.runningDie, effects),
@@ -240,7 +274,7 @@ export interface InPlayEffect {
 }
 
 function effectsInPlay(
-  character: Character,
+  hindrances: Character['hindrances'],
   traits: Traits,
   holdings: Holdings,
   catalogue: ReadonlyMap<string, CatalogueElement>,
@@ -257,7 +291,7 @@ function effectsInPlay(
     const element = catalogue.get(ref);
     if (!element) return [];
     const severity =
-      character.hindrances.find((hindrance) => hindrance.ref === ref)?.severity ??
+      hindrances.find((hindrance) => hindrance.ref === ref)?.severity ??
       traits.severities[ref] ??
       (element.data['severity'] === 'major' ? 'major' : 'minor');
     return [...modifiersOf(element), ...rollsOf(element)]
@@ -270,7 +304,7 @@ function effectsInPlay(
 
 /** Allure 6 ; Parade 2 + la moitié de Combat ; Résistance 2 + la moitié de Vigueur, Taille et armure. */
 function derivedStats(
-  character: Character,
+  sheet: Effective,
   skills: ReadonlyMap<string, number>,
   effects: InPlayEffect[],
 ): Record<Stat, number> {
@@ -286,7 +320,7 @@ function derivedStats(
     pace: 6 + total.pace,
     runningDie: 6 + 2 * total.runningDie,
     parry: 2 + half(skills.get(elementRef('skill', 'fighting'))) + total.parry,
-    toughness: 2 + half(character.attributes.vigor) + total.size + total.toughness + total.armor,
+    toughness: 2 + half(sheet.attributes.vigor) + total.size + total.toughness + total.armor,
     armor: total.armor,
     size: total.size,
   };
@@ -329,12 +363,12 @@ function incompletePackages(
     .map(({ edge }) => error('power.package-incomplete', { name: edge.name }));
 }
 
-function powerCount(backgrounds: Background[], character: Character, chosen: number): Anomaly[] {
+function powerCount(backgrounds: Background[], edges: readonly string[], chosen: number): Anomaly[] {
   if (!backgrounds.length) return [];
   const unknown = backgrounds.filter(({ rules }) => rules.startingPowers === undefined);
   if (unknown.length) return unknown.map(({ edge }) => warning('power.count-unknown', { name: edge.name }));
 
-  const newPowers = character.edges.filter((ref) => ref === elementRef('edge', 'new-powers')).length;
+  const newPowers = edges.filter((ref) => ref === elementRef('edge', 'new-powers')).length;
   const allowed = backgrounds.reduce((sum, { rules }) => sum + rules.startingPowers!, 2 * newPowers);
   if (chosen > allowed) return [error('power.count-exceeded', { points: chosen - allowed })];
   return chosen < allowed ? [warning('power.count-unused', { points: allowed - chosen })] : [];

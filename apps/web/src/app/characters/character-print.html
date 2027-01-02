@@ -24,8 +24,8 @@
             <h2>{{ s.character.name }}</h2>
             <p>
               @if (s.character.kind === 'npc') { {{ t('characters.kinds.npc') }} · @if (s.character.wildcard) { {{ t('editor.wildcard') }} · } }
-              {{ t('editor.rank') }} : {{ t('ranks.' + s.rank) }} · {{ t('editor.advances') }} : {{ s.character.advances }}
-              @if (s.ancestry) { · {{ s.ancestry }} }
+              @if (s.character.kind === 'pc') { {{ t('editor.rank') }} : {{ t('ranks.' + s.rank) }} · {{ t('editor.advances') }} : {{ s.character.advances }} · }
+              @if (s.ancestry) { {{ s.ancestry }} }
               @if (s.character.occupation) { · {{ s.character.occupation }} }
             </p>
             @if (s.character.kind === 'pc') {
@@ -62,6 +62,17 @@
             <p class="legend"><sup>*</sup> {{ t('export.coreSkill') }}</p>
           }
         </section>
+
+        @if (s.progressions.length) {
+          <section>
+            <h3>{{ t('editor.steps.progressions') }}</h3>
+            <ol data-field="taken">
+              @for (line of s.progressions; track $index) {
+                <li>{{ line }}</li>
+              }
+            </ol>
+          </section>
+        }
 
         @if (s.effects.length) {
           <section>

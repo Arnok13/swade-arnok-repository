@@ -12,6 +12,7 @@ export function anomalyText(
     ATTRIBUTES.reduce((text, key) => text.replaceAll(new RegExp(`\\b${key}\\b`, 'g'), t(`attributes.${key}`)), value);
   const name = params['name'] ?? names.get(String(params['ref'])) ?? params['ref'];
 
+  if (code === 'advance.die-max') return t(`anomalies.${code}`, { ...params, name: attribute(String(params['name'])) });
   if (code === 'attribute.die-invalid') return t(`anomalies.${code}`, { name: t(`attributes.${params['attribute']}`) });
   if (!code.startsWith('requirement.')) return t(`anomalies.${code}`, { ...params, name });
 

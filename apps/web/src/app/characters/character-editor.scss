@@ -346,3 +346,21 @@ button[class*='severity-'] {
   gap: 0.5rem;
   margin-bottom: 0.5rem;
 }
+
+.progressions .kind {
+  width: 22rem;
+  max-width: 100%;
+}
+
+.progressions li {
+  display: list-item;
+  margin-bottom: 0.75rem;
+
+  > * {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-right: 0.75rem;
+    vertical-align: middle;
+  }
+}

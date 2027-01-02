@@ -1,5 +1,6 @@
+import { type Progression, PROGRESSION_TYPES, progressionsOf, rankOfAdvances } from './progression.js';
 import { isPortrait } from './universe.js';
-import { ATTRIBUTES, DICE, isElementRef, RANKS, SEVERITIES } from './catalogue.js';
+import { ATTRIBUTES, DICE, isElementRef, SEVERITIES } from './catalogue.js';
 import type { Anomaly, CharacterKind, Status } from './conformity.js';
 
 export type Attribute = (typeof ATTRIBUTES)[number];
@@ -14,6 +15,8 @@ export interface Character {
   wildcard: boolean;
   /** Nombre de progressions ; il donne le rang. */
   advances: number;
+  /** Ce qu'apporte chaque progression d'un PJ, dans l'ordre. Un PNJ n'en a pas. */
+  progressions: Progression[];
   /** Indice dans `RANKS`, déduit de `advances`. */
   rank: number;
   ancestry?: string;
@@ -49,6 +52,7 @@ export function newCharacter(kind: CharacterKind, name: string): Character {
     name,
     wildcard: false,
     advances: 0,
+    progressions: [],
     rank: 0,
     attributes: { agility: 4, smarts: 4, spirit: 4, strength: 4, vigor: 4 },
     skills: [],
@@ -65,9 +69,6 @@ export function newCharacter(kind: CharacterKind, name: string): Character {
   };
 }
 
-/** Novice de 0 à 3 progressions, puis un rang toutes les 4, jusqu'à Légendaire à 16. */
-export const rankOfAdvances = (advances: number): number => Math.min(RANKS.length - 1, Math.floor(advances / 4));
-
 /** Valide la saisie d'un personnage ; `character` n'est défini que sans anomalie. */
 export function parseCharacter(input: unknown): { character?: Character; anomalies: Anomaly[] } {
   const raw = record(input);
@@ -83,9 +84,8 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
   const kind = raw['kind'] === 'npc' ? 'npc' : 'pc';
   require(raw['kind'] === 'pc' || raw['kind'] === 'npc');
   // Les fiches antérieures n'avaient que le rang.
-  const advances = (raw['advances'] ?? Number(raw['rank']) * 4) as number;
-  require(Number.isInteger(advances) && advances >= 0 && advances <= 100);
-  const rank = rankOfAdvances(advances);
+  const counted = (raw['advances'] ?? Number(raw['rank'] ?? 0) * 4) as number;
+  require(Number.isInteger(counted) && counted >= 0 && counted <= 100);
   const extraFunds = raw['extraFunds'] as number;
   require(Number.isInteger(extraFunds) && extraFunds >= 0 && extraFunds <= 20);
 
@@ -102,6 +102,19 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
     require(isElementRef(value));
     return value as string;
   };
+
+  const detailed = list(raw['progressions'] ?? []).map((item): Progression => {
+    const progression = record(item);
+    const targets = list(progression['targets']);
+    require((PROGRESSION_TYPES as readonly unknown[]).includes(progression['type']));
+    require(targets.length <= 2 && targets.every((target) => (ATTRIBUTES as readonly unknown[]).includes(target) || isElementRef(target)));
+    return { type: progression['type'] as Progression['type'], targets: targets as string[] };
+  });
+  require(detailed.length <= 100);
+  // Un PNJ n'a ni rang ni progressions.
+  const progressions = kind === 'npc' ? [] : progressionsOf({ kind, advances: Math.min(100, counted || 0), progressions: detailed } as Character);
+  const advances = progressions.length;
+  const rank = rankOfAdvances(advances);
 
   const attributes = Object.fromEntries(
     ATTRIBUTES.map((attribute) => {
@@ -150,6 +163,7 @@ export function parseCharacter(input: unknown): { character?: Character; anomali
       name,
       wildcard: kind === 'npc' && raw['wildcard'] === true,
       advances,
+      progressions,
       rank,
       ...(ancestry !== undefined && { ancestry: ancestry as string }),
       ...(heritage !== undefined && { heritage: heritage as Character['heritage'] }),

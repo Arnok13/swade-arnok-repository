@@ -5,11 +5,49 @@
 | Logiciel | Version | Rôle |
 | --- | --- | --- |
 | [Node.js](https://nodejs.org/) | `^22.22.3`, `^24.15.0` ou `26` et plus | exécute l'application (`npm` est fourni avec) |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | récente | héberge la base MongoDB |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | récente | fait tourner la base de données MongoDB |
 | [Git](https://git-scm.com/) | récente | récupère le projet |
 | [Foundry VTT](https://foundryvtt.com/) avec le système SWADE | — | fournit le contenu de jeu à importer |
 
-Vérifiez votre version de Node avec `node --version`.
+**MongoDB n'est pas à installer** : au premier lancement, Docker télécharge l'image `mongo:8` et crée la base tout seul. Si vous préférez vous passer de Docker, voir [Sans Docker](#sans-docker).
+
+### Installer Node.js
+
+- **Windows** : téléchargez l'installateur « LTS » sur [nodejs.org](https://nodejs.org/fr/download) et gardez les options proposées, ou tapez dans PowerShell :
+
+  ```powershell
+  winget install OpenJS.NodeJS.LTS
+  ```
+
+- **macOS et Linux** : suivez les instructions de [nodejs.org](https://nodejs.org/fr/download) pour votre système. Les paquets des distributions Linux sont souvent trop anciens.
+
+Ouvrez ensuite un **nouveau** terminal et vérifiez :
+
+```sh
+node --version
+npm --version
+```
+
+### Installer Docker
+
+- **Windows** : installez [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), ou tapez dans PowerShell :
+
+  ```powershell
+  winget install Docker.DockerDesktop
+  ```
+
+  Docker Desktop s'appuie sur WSL 2. S'il le réclame, lancez `wsl --install` dans un PowerShell ouvert en administrateur, puis redémarrez l'ordinateur. La virtualisation doit être activée dans le BIOS (elle l'est le plus souvent).
+- **macOS** : installez [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) en choisissant la version de votre processeur (Apple ou Intel).
+- **Linux** : installez [Docker Engine](https://docs.docker.com/engine/install/) avec le module Compose, puis [autorisez votre compte](https://docs.docker.com/engine/install/linux-postinstall/) à utiliser Docker sans `sudo`.
+
+Lancez Docker Desktop une première fois, attendez qu'il soit prêt, puis vérifiez :
+
+```sh
+docker --version
+docker compose version
+```
+
+Docker Desktop est gratuit pour un usage personnel ; ses conditions sont différentes pour les grandes entreprises.
 
 ## Installation
 
@@ -27,11 +65,11 @@ Démarrez Docker Desktop, puis :
 npm start
 ```
 
-La commande démarre MongoDB, compile le projet et lance l'application. Attendez le message « Application disponible », puis ouvrez <http://localhost:4200>.
+La commande démarre MongoDB (dans Docker), compile le projet et lance l'application. Attendez le message « Application disponible », puis ouvrez <http://localhost:4200>.
 
 Le premier lancement est plus long : Docker télécharge l'image MongoDB.
 
-Pour importer le contenu de jeu, suivez la section « Utilisation » du [README](README.md#utilisation).
+Pour importer le contenu de jeu, suivez la guide d'utilisation du [README](README.md#1-importer-le-contenu-de-jeu).
 
 ## Arrêt
 
@@ -89,7 +127,9 @@ $env:PORT = "4300"; npm start
 
 ### Sans Docker
 
-Avec un MongoDB déjà installé, indiquez-le dans `MONGO_URI` si son adresse diffère de celle par défaut, puis :
+Installez [MongoDB Community Server](https://www.mongodb.com/try/download/community) 8 (sous Windows : `winget install MongoDB.Server`) et laissez-le tourner en service. Les commandes de sauvegarde ci-dessus deviennent alors `mongodump` et `mongorestore`, fournis par les [MongoDB Database Tools](https://www.mongodb.com/try/download/database-tools).
+
+Avec ce MongoDB, indiquez-le dans `MONGO_URI` si son adresse diffère de celle par défaut, puis :
 
 ```sh
 npm run build

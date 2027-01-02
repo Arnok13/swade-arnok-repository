@@ -93,14 +93,15 @@ Ouvrez les **Personnages** d'un univers, puis **Nouveau PJ** ou **Nouveau PNJ**.
 
 | Étape | Vous y choisissez |
 | --- | --- |
-| 1. Identité et ascendance | nom, joueur (pour un PJ) ou case **Joker** (pour un PNJ), occupation, portrait, progressions, ascendance |
+| 1. Identité et ascendance | nom, joueur (pour un PJ) ou case **Joker** (pour un PNJ), occupation, portrait, ascendance |
 | 2. Handicaps | Handicaps mineurs et majeurs, qui rapportent des points |
 | 3. Attributs | les dés d'attributs |
 | 4. Compétences | les dés de compétences |
 | 5. Atouts | les Atouts, filtrables par catégorie |
 | 6. Pouvoirs | les pouvoirs, avec un Atout Arcanes |
 | 7. Capacités | des capacités supplémentaires (sur dérogation pour un PJ) |
-| 8. Description et histoire | apparence et passé du personnage |
+| 8. Progressions (PJ) | ce qu’apporte chaque progression |
+| 9. Description et histoire | apparence et passé du personnage |
 
 Vous pouvez passer d'une étape à l'autre et revenir en arrière. La barre du haut montre où vous en êtes dans vos points, et la **feuille de personnage** sous l'assistant se met à jour au fil des choix.
 
@@ -109,8 +110,22 @@ N'oubliez pas de cliquer sur **Enregistrer**.
 | | PJ | PNJ |
 | --- | --- | --- |
 | Points d'attributs, de compétences, d'Atouts | contrôlés | libres |
-| Rang | contrôlé | libre |
+| Rang et progressions | oui | sans objet |
 | Prérequis | bloquants | simples avertissements |
+
+#### Faire progresser un personnage
+
+Sur la feuille, cliquez sur **Faire progresser** (ou, à l'étape Progressions, sur **Ajouter une progression**), puis choisissez :
+
+- un nouvel Atout ;
+- une compétence égale ou supérieure à son attribut lié ;
+- deux compétences inférieures à leur attribut lié ;
+- un attribut, une seule fois par Rang (une progression sur deux au rang Légendaire) ;
+- un Handicap : réduire un Majeur en Mineur ou supprimer un Mineur.
+
+Les étapes précédentes restent la fiche **telle que créée** ; les progressions s'y ajoutent dans l'ordre, et le Rang en découle. Les prérequis sont jugés au moment de la progression. Pour créer un personnage déjà expérimenté, ajoutez autant de progressions qu'il en faut. Seule la dernière peut être retirée.
+
+Les PNJ n'ont ni Rang ni progressions.
 
 ### 5. Comprendre le statut d'un personnage
 
@@ -136,7 +151,7 @@ Les boutons d'export sont en tête de la **feuille de personnage**. La fiche doi
 À savoir :
 
 - **Foundry VTT** : le portrait n'est pas transmis ; ajoutez-le directement sur l'acteur.
-- **Stat Bloc** : les armes, l'équipement, le détail des Progressions et l'Aspect des pouvoirs n'y figurent pas encore. Si le navigateur refuse le presse-papier, un fichier `.html` est téléchargé à la place.
+- **Stat Bloc** : les armes, l'équipement, l'Aspect des pouvoirs n'y figurent pas encore. Si le navigateur refuse le presse-papier, un fichier `.html` est téléchargé à la place.
 - **Stat Bloc en français** : les traductions et les résumés d'Atouts viennent du fichier local `local/stat-bloc-fr.json`, qui n'est pas distribué avec le projet (voir [INSTALL.md](INSTALL.md#traductions-du-torgan-stat-bloc-facultatif)). Sans lui, les noms restent en anglais et les résumés sont à compléter à la main.
 
 ## Questions fréquentes
@@ -161,10 +176,9 @@ Les effets sont repris tels que les modules Foundry les décrivent. En cas de do
 
 ## Ce que l'application ne fait pas encore
 
-- Accorder des points avec les progressions : elles déterminent seulement le rang.
 - Gérer les compagnons Horreur et Super-pouvoirs.
 - Gérer les armes, l'équipement et la Richesse.
-- Noter le détail des progressions et l'Aspect des pouvoirs.
+- Noter l'Aspect des pouvoirs.
 - Retirer un compendium déjà importé (il suffit de ne le sélectionner dans aucun univers).
 
 ## Pour les développeurs

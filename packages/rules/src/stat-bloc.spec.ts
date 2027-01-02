@@ -150,6 +150,22 @@ describe('Torgan Stat Bloc', () => {
     expect(text).toContain('Atouts : Arcanes (Magie), Brave, Contre-attaque, Frénésie, Unknown Talent.');
   });
 
+  it('ends a player character with the progressions, in order', () => {
+    const text = lines({
+      advances: 2,
+      progressions: [
+        { type: 'edge', targets: [elementRef('edge', 'brave')] },
+        { type: 'attribute', targets: ['vigor'] },
+      ],
+    });
+
+    expect(text.slice(-2)).toEqual(['Progressions', 'Brave, Vigueur d8.']);
+  });
+
+  it('gives no rank to a non-player character', () => {
+    expect(lines({}, 'npc')[1]).toBe('Ascendance : Humains.');
+  });
+
   it('keeps the English names and escapes markup without a lexicon', () => {
     const { html, text } = bloc({ name: 'Riko <b>' }, 'pc', {});
 
