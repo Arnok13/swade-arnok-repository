@@ -57,6 +57,15 @@
               <mat-chip-option [value]="companion">{{ t('companions.' + companion) }}</mat-chip-option>
             }
           </mat-chip-listbox>
+          <h3>{{ t('universes.packs') }}</h3>
+          <mat-chip-listbox formControlName="packs" multiple [attr.aria-label]="t('universes.packs')">
+            @for (pack of packNames(); track pack.source) {
+              <mat-chip-option [value]="pack.source" [attr.data-pack]="pack.source">{{ pack.name }}</mat-chip-option>
+            }
+          </mat-chip-listbox>
+          @if (!packNames().length) {
+            <p class="hint">{{ t('universes.noPacks') }}</p>
+          }
         </mat-card-content>
       </mat-card>
 

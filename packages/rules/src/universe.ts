@@ -1,4 +1,5 @@
 import type { Anomaly } from './conformity.js';
+import { isPackSource, type PackSource } from './content.js';
 
 export const THEMES = ['neutral', 'fantasy', 'western', 'scifi', 'horror', 'superpowers'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -30,6 +31,8 @@ export interface UniverseInput {
   description: string;
   theme: Theme;
   companions: Companion[];
+  /** Compendiums personnels utilisés. */
+  packs?: PackSource[];
   rules: UniverseRule[];
   /** Total de points d'une ascendance composée ; 2 dans la règle de base. */
   ancestryPoints?: number;
@@ -78,6 +81,9 @@ export function parseUniverse(input: unknown): { universe?: UniverseInput; anoma
   const companions = list(input['companions'], codes);
   if (!companions.every((companion) => isOneOf(COMPANIONS, companion))) codes.add('universe.companion.unknown');
 
+  const packs = list(input['packs'], codes);
+  if (!packs.every(isPackSource)) codes.add('universe.pack.unknown');
+
   const rules = list(input['rules'], codes).map((rule) => parseRule(rule, codes));
 
   const ancestryPoints = (input['ancestryPoints'] ?? ANCESTRY_POINTS) as number;
@@ -93,6 +99,7 @@ export function parseUniverse(input: unknown): { universe?: UniverseInput; anoma
       description: text(input['description']),
       theme: theme as Theme,
       companions: [...new Set(companions as Companion[])],
+      packs: [...new Set(packs as PackSource[])],
       rules,
       ancestryPoints,
     },

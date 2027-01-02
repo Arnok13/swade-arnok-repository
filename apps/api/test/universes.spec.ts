@@ -15,6 +15,7 @@ describe('/api/universes', () => {
     name: 'Ferremont',
     theme: 'fantasy',
     companions: ['fantasy'],
+    packs: [],
     rules: [{ name: 'Érudits', effects: [{ target: 'skillPoints', amount: 3 }] }],
   };
 

@@ -21,6 +21,7 @@ import {
   type CatalogueKind,
   cleanDescription,
   SOURCES,
+  isPackSource,
   type Universe,
 } from '@swade-repo/rules';
 import { errorCodes } from '../core/error-codes';
@@ -104,7 +105,8 @@ export class CataloguePage implements OnInit {
   /** Origines présentes dans l'univers, quelle que soit la nature affichée. */
   protected readonly availableOrigins = computed(() => {
     const present = new Set(this.catalogue()?.elements.map((element) => element.source));
-    return [...SOURCES, 'universe' as const].filter((source) => present.has(source));
+    const packs = [...present].filter(isPackSource).sort();
+    return [...SOURCES, ...packs, 'universe' as const].filter((source) => present.has(source));
   });
   protected readonly errors = signal<string[]>([]);
 
@@ -199,6 +201,11 @@ export class CataloguePage implements OnInit {
   }
 
   protected originName(source: CatalogueElement['source'], t: Translate): string {
+    if (isPackSource(source)) {
+      const pack = this.catalogue()?.packs?.find((candidate) => candidate.source === source);
+      // Sans import, on ne connaît que son identifiant.
+      return pack ? `${pack.world} — ${pack.title}` : source;
+    }
     return t(source === 'universe' ? 'catalogue.own' : `sources.${source}`);
   }
 
@@ -210,8 +217,8 @@ export class CataloguePage implements OnInit {
     });
   }
 
-  protected sourceNames(sources: readonly string[], t: (key: string) => string): string {
-    return sources.map((source) => t(`sources.${source}`)).join(', ');
+  protected sourceNames(sources: readonly CatalogueElement['source'][], t: Translate): string {
+    return sources.map((source) => this.originName(source, t)).join(', ');
   }
 
   protected toggle({ ref, banned }: CatalogueElement): void {

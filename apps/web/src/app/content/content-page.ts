@@ -1,16 +1,17 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { ELEMENT_KINDS, type FoundryScan, type ImportedSource, type Source } from '@swade-repo/rules';
+import { ELEMENT_KINDS, type FoundryScan, type ImportedSource, type PackSource, type Source } from '@swade-repo/rules';
 import type { Observable } from 'rxjs';
 import { errorCodes } from '../core/error-codes';
 
@@ -21,6 +22,7 @@ const URL = '/api/foundry';
     DatePipe,
     MatButtonModule,
     MatCardModule,
+    MatCheckboxModule,
     MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
@@ -38,7 +40,14 @@ export class ContentPage {
   protected readonly kinds = ELEMENT_KINDS;
   protected readonly path = new FormControl('', { nonNullable: true });
   protected readonly selected = new FormControl<Source[]>([], { nonNullable: true });
+  /** Compendiums personnels cochés. */
+  protected readonly packs = signal<ReadonlySet<PackSource>>(new Set());
   protected readonly scan = signal<FoundryScan | undefined>(undefined);
+  protected readonly worlds = computed(() => {
+    const worlds = new Map<string, FoundryScan['packs']>();
+    for (const pack of this.scan()?.packs ?? []) worlds.set(pack.world, [...(worlds.get(pack.world) ?? []), pack]);
+    return [...worlds].map(([name, packs]) => ({ name, packs }));
+  });
   protected readonly imported = signal<ImportedSource[] | undefined>(undefined);
   protected readonly errors = signal<string[]>([]);
   protected readonly busy = signal(false);
@@ -55,12 +64,22 @@ export class ContentPage {
     this.run(this.http.post<FoundryScan>(`${URL}/scan`, { path: this.path.value }), (scan) => {
       this.scan.set(scan);
       this.selected.setValue(scan.modules.map(({ source }) => source));
+      // Ceux déjà importés restent cochés : les réimporter les met à jour.
+      const known = new Set(this.imported()?.map(({ source }) => source));
+      this.packs.set(new Set(scan.packs.map(({ source }) => source).filter((source) => known.has(source))));
     });
   }
 
   protected import(dataPath: string): void {
-    const body = { path: dataPath, sources: this.selected.value };
+    const body = { path: dataPath, sources: [...this.selected.value, ...this.packs()] };
     this.run(this.http.post<ImportedSource[]>(`${URL}/import`, body), () => this.refresh());
+  }
+
+  protected check(source: PackSource, checked: boolean): void {
+    const packs = new Set(this.packs());
+    if (checked) packs.add(source);
+    else packs.delete(source);
+    this.packs.set(packs);
   }
 
   private refresh(): void {

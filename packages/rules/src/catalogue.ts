@@ -1,5 +1,5 @@
 import type { Anomaly } from './conformity.js';
-import { type ElementKind, type GameElement, isAutomatic, ROLL_TRAITS, SOURCES, slug, STATS } from './content.js';
+import { type ElementKind, type GameElement, isAutomatic, isPackSource, type PackInfo, ROLL_TRAITS, SOURCES, slug, STATS } from './content.js';
 import type { Companion } from './universe.js';
 
 /** Natures que le MJ consulte, ajoute et interdit ; les capacités suivent leur ascendance. */
@@ -52,6 +52,8 @@ export interface Catalogue {
   abilities: StoredElement[];
   /** Sources attendues par l'univers mais pas encore importées. */
   missingSources: GameElement['source'][];
+  /** Compendiums personnels importés que l'univers utilise, pour les nommer. */
+  packs?: PackInfo[];
 }
 
 export type ElementInput = Pick<StoredElement, 'kind' | 'key' | 'name' | 'description' | 'data'>;
@@ -84,18 +86,20 @@ function singular(word: string): string {
 
 /**
  * Une seule version par élément : celle choisie pour l'univers, sinon la dernière
- * dans l'ordre base, compagnons, éléments propres.
+ * dans l'ordre base, compagnons, compendiums personnels, éléments propres.
  */
 export function resolveCatalogue(
   elements: readonly StoredElement[],
   universe: {
     companions: readonly Companion[];
+    packs?: readonly string[];
     banned: readonly string[];
     versions: readonly VersionChoice[];
   },
 ): CatalogueElement[] {
   const order: StoredElement['source'][] = [
     ...SOURCES.filter((source) => source === 'core' || universe.companions.includes(source as Companion)),
+    ...(universe.packs ?? []).filter(isPackSource),
     'universe',
   ];
   const banned = new Set(universe.banned.map(normalizeRef));

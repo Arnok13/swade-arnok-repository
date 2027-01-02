@@ -43,7 +43,9 @@
     "duplicateTitle": "Dupliquer « {{ name }} »",
     "copyName": "Nom de la copie",
     "copyOf": "{{ name }} (copie)",
-    "copyCharacters": "Copier aussi les personnages"
+    "copyCharacters": "Copier aussi les personnages",
+    "packs": "Compendiums de mes mondes",
+    "noPacks": "Aucun compendium importé (voir « Contenu de jeu »)."
   },
   "common": {
     "save": "Enregistrer",
@@ -119,7 +121,10 @@
       "background": {
         "invalid": "Image de fond inutilisable. Choisissez un fichier PNG, JPEG ou WebP."
       },
-      "ancestry-points": "Le total de points d’ascendance doit être un entier entre -10 et 20."
+      "ancestry-points": "Le total de points d’ascendance doit être un entier entre -10 et 20.",
+      "pack": {
+        "unknown": "Un compendium choisi n’est pas reconnu."
+      }
     },
     "foundry": {
       "path": {
@@ -175,7 +180,10 @@
     "imported": "Contenu importé",
     "nothing": "Rien n’a encore été importé.",
     "version": "Version {{ version }}, importée le {{ date }}",
-    "english": "Les éléments gardent la langue du module."
+    "english": "Les éléments gardent la langue du module.",
+    "worlds": "Compendiums de mes mondes",
+    "worldsHint": "Cochez ceux à importer. Chaque univers choisit ensuite ceux qu’il utilise.",
+    "importedOn": "Importé le {{ date }}"
   },
   "sources": {
     "core": "Livre de base",

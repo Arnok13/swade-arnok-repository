@@ -30,8 +30,29 @@
               <mat-chip-option [value]="module.source">{{ module.title }} ({{ module.version }})</mat-chip-option>
             }
           </mat-chip-listbox>
+        }
+        @if (worlds().length) {
+          <h3>{{ t('content.worlds') }}</h3>
+          <p class="hint">{{ t('content.worldsHint') }}</p>
+          @for (world of worlds(); track world.name) {
+            <fieldset>
+              <legend>{{ world.name }}</legend>
+              @for (pack of world.packs; track pack.source) {
+                <mat-checkbox [attr.data-pack]="pack.source" [checked]="packs().has(pack.source)" (change)="check(pack.source, $event.checked)">
+                  {{ pack.title }} —
+                  @for (kind of kinds; track kind) {
+                    @if (pack.counts[kind]) {
+                      <span class="count">{{ t('kinds.' + kind) }} : {{ pack.counts[kind] }}</span>
+                    }
+                  }
+                </mat-checkbox>
+              }
+            </fieldset>
+          }
+        }
+        @if (found.modules.length || worlds().length) {
           <p class="hint">{{ t('content.english') }}</p>
-          <button matButton="filled" type="button" data-action="import" [disabled]="busy() || !selected.value.length" (click)="import(found.dataPath)">
+          <button matButton="filled" type="button" data-action="import" [disabled]="busy() || !(selected.value.length || packs().size)" (click)="import(found.dataPath)">
             <mat-icon>download</mat-icon>{{ t(busy() ? 'content.importing' : 'content.import') }}
           </button>
         } @else {
@@ -46,9 +67,9 @@
     @for (source of all; track source.source) {
       <mat-card appearance="outlined" [attr.data-source]="source.source">
         <mat-card-header>
-          <mat-card-title>{{ t('sources.' + source.source) }}</mat-card-title>
+          <mat-card-title>{{ source.world ? source.world + ' — ' + source.title : t('sources.' + source.source) }}</mat-card-title>
           <mat-card-subtitle>
-            {{ t('content.version', { version: source.version, date: (source.importedAt | date: 'dd/MM/yyyy') }) }}
+            {{ t(source.world ? 'content.importedOn' : 'content.version', { version: source.version, date: (source.importedAt | date: 'dd/MM/yyyy') }) }}
           </mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>

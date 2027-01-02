@@ -322,3 +322,33 @@ describe('CataloguePage filters and sorting', () => {
     expect(names()).toEqual(['Ace', 'Block', 'Command', 'Dodge']);
   });
 });
+
+describe('CataloguePage with a personal compendium', () => {
+  it('names it after its world, and filters on it', async () => {
+    TestBed.configureTestingModule({
+      imports: [CataloguePage, provideTranslocoTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(CataloguePage);
+    fixture.componentRef.setInput('id', '7');
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/universes/7').flush({ id: '7', name: 'Orth', theme: 'horror', companions: [], rules: [] });
+    const source = 'world:etu/atouts';
+    http.expectOne('/api/universes/7/catalogue').flush({
+      elements: [element('Brave'), element('Exorcist', { source })],
+      abilities: [],
+      missingSources: ['world:gone/atouts'],
+      packs: [{ source, world: 'ETU', title: 'Atouts' }],
+    });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.textContent).toContain('world:gone/atouts');
+    const chip = page.querySelector(`mat-chip-option[data-source="${source}"]`)!;
+    expect(chip.textContent).toContain('ETU — Atouts');
+    chip.querySelector<HTMLElement>('button')!.click();
+    await fixture.whenStable();
+    expect([...page.querySelectorAll('.element-name')].map((node) => node.textContent?.trim())).toEqual(['Exorcist']);
+  });
+});

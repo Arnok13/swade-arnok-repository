@@ -35,6 +35,25 @@ describe('UniverseForm', () => {
     return { fixture, http, navigate, page, type, click, form: fixture.componentInstance['form'] };
   }
 
+  it('lets the universe use the imported compendiums', async () => {
+    const { fixture, http, page, type, click } = await render();
+    http.expectOne('/api/foundry/imported').flush([
+      { source: 'core', title: 'Core', version: '1', importedAt: '', counts: {} },
+      { source: 'world:etu/atouts', world: 'ETU', title: 'Atouts', version: '', importedAt: '', counts: {} },
+    ]);
+    await fixture.whenStable();
+
+    type('name', 'Pinebox');
+    const chips = page.querySelectorAll<HTMLElement>('[data-pack] button');
+    expect(page.querySelector('[data-pack="world:etu/atouts"]')!.textContent).toContain('ETU — Atouts');
+    expect(chips).toHaveLength(1);
+    chips[0]!.click();
+    await fixture.whenStable();
+    await click('save');
+
+    expect(http.expectOne({ method: 'POST', url: '/api/universes' }).request.body.packs).toEqual(['world:etu/atouts']);
+  });
+
   it('creates a universe with its rules then goes back to the list', async () => {
     const { http, navigate, type, click, form } = await render();
 
@@ -51,6 +70,7 @@ describe('UniverseForm', () => {
       description: '',
       theme: 'horror',
       companions: [],
+      packs: [],
       ancestryPoints: 2,
       rules: [{ name: 'Érudits', description: '', effects: [{ target: 'skillPoints', amount: 1 }] }],
     });
@@ -88,6 +108,7 @@ describe('UniverseForm', () => {
       description: '',
       theme: 'horror',
       companions: ['scifi'],
+      packs: [],
       ancestryPoints: 2,
       rules: [{ name: 'Malédiction', description: '', effects: [{ target: 'freeEdges', amount: 2 }] }],
     };

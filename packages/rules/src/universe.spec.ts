@@ -6,6 +6,7 @@ const valid: UniverseInput = {
   description: 'Dark fantasy',
   theme: 'fantasy',
   companions: ['fantasy'],
+  packs: [],
   rules: [{ name: 'Érudits', description: '', effects: [{ target: 'skillPoints', amount: 3 }] }],
   ancestryPoints: 2,
 };
@@ -23,6 +24,7 @@ describe('parseUniverse', () => {
       description: '',
       theme: 'neutral',
       companions: [],
+      packs: [],
       rules: [],
       ancestryPoints: 2,
     });

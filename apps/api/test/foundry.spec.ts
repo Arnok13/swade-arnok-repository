@@ -7,7 +7,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
-import { createFoundry, writeModule } from './foundry-fixture.js';
+import { createFoundry, writeModule, writeWorld } from './foundry-fixture.js';
 
 describe('Foundry import', () => {
   let mongo: MongoMemoryServer;
@@ -34,7 +34,7 @@ describe('Foundry import', () => {
   it('finds the known modules from the user data folder or its Data folder', async () => {
     for (const path of [foundry, join(foundry, 'Data'), `"${foundry}"`]) {
       const { body } = await api().post('/api/foundry/scan').send({ path }).expect(200);
-      expect(body).toEqual({ dataPath: join(foundry, 'Data'), modules: [core] });
+      expect(body).toEqual({ dataPath: join(foundry, 'Data'), modules: [core], packs: [] });
     }
   });
 
@@ -105,6 +105,44 @@ describe('Foundry import', () => {
     const { body } = await api().get(`/api/universes/${universe}/catalogue`).expect(200);
 
     expect(body.abilities).toEqual([expect.objectContaining({ name: 'Thick Hide', data: expect.objectContaining({ values: [2], max: 3 }) })]);
+  });
+
+  it('imports the chosen compendiums of a world, for the universes which ask for them', async () => {
+    const other = await createFoundry();
+    await writeWorld(other, 'my-world', 'My World', {
+      talents: [
+        { _id: 'w1', name: 'Rope Dancer', type: 'edge', system: {} },
+        { _id: 'w2', name: '#[CF_tempEntity]', type: 'skill', system: {} },
+      ],
+      gear: [{ _id: 'w3', name: 'Rope', type: 'gear', system: {} }],
+    });
+    const source = 'world:my-world/talents';
+    const pack = { source, world: 'My World', title: 'TALENTS', counts: { edge: 1 } };
+
+    const scan = await api().post('/api/foundry/scan').send({ path: other }).expect(200);
+    expect(scan.body.packs).toEqual([pack]);
+
+    const imported = await api().post('/api/foundry/import').send({ path: other, sources: [source] }).expect(200);
+    expect(imported.body).toEqual([{ ...pack, version: '', importedAt: expect.any(String) }]);
+
+    const catalogue = async (packs: string[], name: string) => {
+      const { body } = await api().post('/api/universes').send({ name, packs }).expect(201);
+      return (await api().get(`/api/universes/${body.id}/catalogue`)).body;
+    };
+    const names = ({ elements }: { elements: { name: string }[] }) => elements.map((element) => element.name);
+
+    expect(names(await catalogue([], 'Without'))).not.toContain('Rope Dancer');
+    const chosen = await catalogue([source], 'With');
+    expect(names(chosen)).toContain('Rope Dancer');
+    expect(chosen.packs).toEqual([{ source, world: 'My World', title: 'TALENTS' }]);
+    expect((await catalogue(['world:gone/talents'], 'Gone')).missingSources).toContain('world:gone/talents');
+    await rm(other, { recursive: true, force: true });
+  });
+
+  it('refuses a compendium which the world does not declare', async () => {
+    const { body } = await api().post('/api/foundry/import').send({ path: foundry, sources: ['world:none/talents'] }).expect(400);
+
+    expect(body.anomalies[0].code).toBe('foundry.module.missing');
   });
 
   it('refuses a source whose module is not installed', async () => {

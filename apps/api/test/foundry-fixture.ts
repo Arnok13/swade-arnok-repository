@@ -51,3 +51,21 @@ export async function writeModule(
   }
   await db.close();
 }
+
+/** Un monde et ses compendiums, déclarés dans `world.json`. */
+export async function writeWorld(
+  root: string,
+  id: string,
+  title: string,
+  packs: Record<string, ({ _id: string } & Record<string, unknown>)[]>,
+) {
+  const directory = join(root, 'Data', 'worlds', id);
+  await mkdir(join(directory, 'packs'), { recursive: true });
+  const declared = Object.keys(packs).map((name) => ({ name, label: name.toUpperCase(), type: 'Item', system: 'swade', path: `packs/${name}` }));
+  await writeFile(join(directory, 'world.json'), JSON.stringify({ id, title, system: 'swade', packs: declared }));
+  for (const [name, items] of Object.entries(packs)) {
+    const db = new ClassicLevel<string, object>(join(directory, 'packs', name), { valueEncoding: 'json' });
+    for (const item of items) await db.put(`!items!${item._id}`, item);
+    await db.close();
+  }
+}

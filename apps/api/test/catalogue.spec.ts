@@ -37,7 +37,7 @@ describe('universe catalogue', () => {
   const importCore = () => api().post('/api/foundry/import').send({ path: foundry, sources: ['core'] }).expect(200);
 
   it('says which sources are not imported yet', async () => {
-    expect(await catalogue()).toEqual({ elements: [], abilities: [], missingSources: ['core', 'scifi'] });
+    expect(await catalogue()).toEqual({ elements: [], abilities: [], missingSources: ['core', 'scifi'], packs: [] });
   });
 
   it('lists the imported elements', async () => {

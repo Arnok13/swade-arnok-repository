@@ -133,9 +133,9 @@ async function unique<T>(write: () => Promise<T>): Promise<T> {
 }
 
 function toUniverse(document: UniverseDocument): Universe {
-  const { name, description, theme, companions, rules, logo, backgroundVersion, ancestryPoints = 2 } = document.toObject();
+  const { name, description, theme, companions, packs = [], rules, logo, backgroundVersion, ancestryPoints = 2 } = document.toObject();
   const id = document.id as string;
   // Le numéro de version force le navigateur à recharger une image remplacée.
   const background = backgroundVersion && `/api/universes/${id}/background?v=${backgroundVersion}`;
-  return { id, name, description, theme, companions, rules, ancestryPoints, ...(logo && { logo }), ...(background && { background }) };
+  return { id, name, description, theme, companions, packs, rules, ancestryPoints, ...(logo && { logo }), ...(background && { background }) };
 }

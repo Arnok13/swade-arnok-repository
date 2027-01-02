@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, input, type OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -15,6 +15,9 @@ import {
   type Companion,
   COMPANIONS,
   creationBudget,
+  type ImportedSource,
+  isPackSource,
+  type PackSource,
   type Effect,
   EFFECT_TARGETS,
   type EffectTarget,
@@ -86,9 +89,22 @@ export class UniverseForm implements OnInit {
     description: text(),
     theme: new FormControl<Theme>('neutral', { nonNullable: true }),
     companions: new FormControl<Companion[]>([], { nonNullable: true }),
+    packs: new FormControl<PackSource[]>([], { nonNullable: true }),
     ancestryPoints: new FormControl<number>(2, { nonNullable: true }),
     rules: new FormArray<ReturnType<typeof ruleGroup>>([]),
   });
+
+  /** Compendiums personnels importés, que l'univers peut utiliser. */
+  protected readonly packNames = toSignal(
+    inject(HttpClient)
+      .get<ImportedSource[]>('/api/foundry/imported')
+      .pipe(
+        map((imported) =>
+          imported.flatMap(({ source, world, title }) => (isPackSource(source) ? [{ source, name: `${world} — ${title}` }] : [])),
+        ),
+      ),
+    { initialValue: [] },
+  );
 
   private readonly images = inject(ImageReader);
   /** Adresse de l'image enregistrée, ou image nouvellement choisie. */

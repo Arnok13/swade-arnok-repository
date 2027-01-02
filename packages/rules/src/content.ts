@@ -1,6 +1,14 @@
 export const SOURCES = ['core', 'fantasy', 'scifi'] as const;
 export type Source = (typeof SOURCES)[number];
 
+/** Compendium personnel d'un monde Foundry : `world:<monde>/<compendium>`. */
+export type PackSource = `world:${string}`;
+export type ElementSource = Source | PackSource;
+
+// Deux identifiants sans séparateur de chemin, qui ne peuvent pas être « .. ».
+const PACK = /^world:[\w-][\w.-]*\/[\w-][\w.-]*$/;
+export const isPackSource = (source: unknown): source is PackSource => typeof source === 'string' && PACK.test(source);
+
 /** Modules Foundry VTT reconnus pour chaque source. */
 export const FOUNDRY_MODULES: Record<Source, string> = {
   core: 'swade-core-rules',
@@ -12,7 +20,7 @@ export const ELEMENT_KINDS = ['ancestry', 'ability', 'hindrance', 'skill', 'edge
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
 export interface GameElement {
-  source: Source;
+  source: ElementSource;
   kind: ElementKind;
   /** Identifiant stable (`swid` de Foundry), commun à toutes les versions d'un même élément. */
   key: string;
@@ -28,14 +36,31 @@ export interface FoundryModule {
   version: string;
 }
 
+export type ElementCounts = Partial<Record<ElementKind, number>>;
+
+export interface PackInfo {
+  source: PackSource;
+  /** Titre du monde. */
+  world: string;
+  /** Nom du compendium. */
+  title: string;
+}
+
 export interface FoundryScan {
   dataPath: string;
   modules: FoundryModule[];
+  /** Compendiums des mondes qui contiennent des éléments utiles à la création. */
+  packs: (PackInfo & { counts: ElementCounts })[];
 }
 
-export interface ImportedSource extends FoundryModule {
+export interface ImportedSource {
+  source: ElementSource;
+  title: string;
+  version: string;
+  /** Pour un compendium personnel. */
+  world?: string;
   importedAt: string;
-  counts: Partial<Record<ElementKind, number>>;
+  counts: ElementCounts;
 }
 
 /** Le jet non formé figure sur toute fiche : ce n'est pas une compétence que l'on choisit. */
@@ -176,7 +201,7 @@ function effectsOf(effects: readonly Raw[], element: string, optional: boolean) 
 }
 
 /** Convertit un document d'un compendium Foundry ; `undefined` s'il ne concerne pas la création. */
-export function toElement(source: Source, document: Raw, effects: readonly Raw[] = []): GameElement | undefined {
+export function toElement(source: ElementSource, document: Raw, effects: readonly Raw[] = []): GameElement | undefined {
   const kind = ELEMENT_KINDS.find((candidate) => candidate === document['type']);
   if (!kind) return undefined;
 

@@ -4,12 +4,14 @@ import {
   type FoundryScan,
   type GameElement,
   type ImportedSource,
+  isPackSource,
+  type PackSource,
   type Source,
   SOURCES,
 } from '@swade-repo/rules';
 import type { Model } from 'mongoose';
 import { ELEMENT_MODEL, type ElementRecord, SOURCE_MODEL } from './content.schema.js';
-import { findDataPath, findModules, readElements } from './foundry-reader.js';
+import { countKinds, findDataPath, findModules, findPacks, readElements, readWorldPack } from './foundry-reader.js';
 
 @Injectable()
 export class FoundryService {
@@ -19,53 +21,88 @@ export class FoundryService {
   ) {}
 
   async scan(path: unknown): Promise<FoundryScan> {
-    // L'explorateur Windows copie les chemins entre guillemets.
-    const cleaned = typeof path === 'string' ? path.trim().replace(/^"(.*)"$/, '$1') : '';
-    if (!cleaned) reject('foundry.path.required');
-    const dataPath = await findDataPath(cleaned);
-    if (!dataPath) reject('foundry.path.invalid');
-    return { dataPath, modules: await findModules(dataPath) };
+    const dataPath = await locate(path);
+    return { dataPath, modules: await findModules(dataPath), packs: await findPacks(dataPath) };
   }
 
   async import(path: unknown, requested: unknown): Promise<ImportedSource[]> {
-    const sources = Array.isArray(requested) ? SOURCES.filter((source) => requested.includes(source)) : [];
-    if (!sources.length || sources.length !== (requested as unknown[]).length) reject('foundry.source.required');
+    const asked = Array.isArray(requested) ? [...new Set<unknown>(requested)] : [];
+    const sources = SOURCES.filter((source) => asked.includes(source));
+    const packs = asked.filter(isPackSource);
+    if (!asked.length || sources.length + packs.length !== asked.length) reject('foundry.source.required');
 
-    const { dataPath, modules } = await this.scan(path);
-    const wanted = sources.map((source) => modules.find((module) => module.source === source));
-
+    const dataPath = await locate(path);
     // Tout est lu avant d'écrire : un échec de lecture laisse la base intacte.
-    const contents = [];
-    for (const module of wanted) {
+    const contents: Content[] = [];
+    const modules = await findModules(dataPath);
+    for (const source of sources) {
+      const module = modules.find((candidate) => candidate.source === source);
       if (!module) reject('foundry.module.missing');
-      contents.push({ module, elements: await read(dataPath, module.source) });
+      contents.push({ info: module, elements: await read(() => readElements(dataPath, source)) });
     }
+    for (const source of packs) contents.push(await readPackContent(dataPath, source));
 
     const imported: ImportedSource[] = [];
-    for (const { module, elements } of contents) {
-      const counts: ImportedSource['counts'] = {};
-      for (const { kind } of elements) counts[kind] = (counts[kind] ?? 0) + 1;
-      const summary = { ...module, importedAt: new Date().toISOString(), counts };
+    for (const { info, elements } of contents) {
+      const summary = { ...info, importedAt: new Date().toISOString(), counts: countKinds(elements) };
 
-      await this.elements.deleteMany({ source: module.source });
+      await this.elements.deleteMany({ source: info.source });
       await this.elements.insertMany(elements);
-      await this.sources.replaceOne({ source: module.source }, { ...summary }, { upsert: true });
+      await this.sources.replaceOne({ source: info.source }, { ...summary }, { upsert: true });
       imported.push(summary);
     }
     return imported;
   }
 
+  /** Les modules officiels d'abord, puis les compendiums personnels, par monde. */
   async imported(): Promise<ImportedSource[]> {
     const documents = await this.sources.find().lean();
-    return SOURCES.flatMap((source) => documents.filter((document) => document.source === source)).map(
-      ({ source, title, version, importedAt, counts }) => ({ source, title, version, importedAt, counts }),
-    );
+    const official = SOURCES.flatMap((source) => documents.filter((document) => document.source === source));
+    const personal = documents
+      .filter((document) => isPackSource(document.source))
+      .sort((a, b) => (a.world ?? '').localeCompare(b.world ?? '', 'fr') || a.title.localeCompare(b.title, 'fr'));
+
+    return [...official, ...personal].map(({ source, title, version, world, importedAt, counts }) => ({
+      source,
+      title,
+      version,
+      ...(world && { world }),
+      importedAt,
+      counts,
+    }));
   }
 }
 
-/** Un module vide ou illisible ne doit pas effacer le contenu déjà importé. */
-async function read(dataPath: string, source: Source): Promise<GameElement[]> {
-  const elements = await readElements(dataPath, source).catch(() => []);
+interface Content {
+  info: Pick<ImportedSource, 'source' | 'title' | 'version' | 'world'>;
+  elements: GameElement[];
+}
+
+async function locate(path: unknown): Promise<string> {
+  // L'explorateur Windows copie les chemins entre guillemets.
+  const cleaned = typeof path === 'string' ? path.trim().replace(/^"(.*)"$/, '$1') : '';
+  if (!cleaned) reject('foundry.path.required');
+  const dataPath = await findDataPath(cleaned);
+  if (!dataPath) reject('foundry.path.invalid');
+  return dataPath;
+}
+
+async function readPackContent(dataPath: string, source: PackSource): Promise<Content> {
+  let world = '';
+  let title = '';
+  const elements = await read(async () => {
+    const pack = await readWorldPack(dataPath, source);
+    if (!pack) return undefined;
+    ({ world, title } = pack);
+    return pack.elements;
+  });
+  return { info: { source, title, world, version: '' }, elements };
+}
+
+/** Un module ou un compendium vide ou illisible ne doit pas effacer le contenu déjà importé. */
+async function read(load: () => Promise<GameElement[] | undefined>): Promise<GameElement[]> {
+  const elements = await load().catch(() => []);
+  if (!elements) reject('foundry.module.missing');
   if (!elements.length) {
     throw new UnprocessableEntityException({ anomalies: [{ code: 'foundry.read-failed', severity: 'error' }] });
   }

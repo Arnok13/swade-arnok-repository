@@ -27,6 +27,7 @@ export const sourceSchema = new mongoose.Schema<ImportedSource>({
   source: { type: String, required: true, unique: true },
   title: String,
   version: String,
+  world: String,
   importedAt: String,
   counts: { type: mongoose.Schema.Types.Mixed, default: {} },
 });

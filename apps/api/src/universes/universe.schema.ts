@@ -24,6 +24,7 @@ export const universeSchema = new mongoose.Schema<UniverseRecord>(
     description: { type: String, default: '' },
     theme: { type: String, required: true },
     companions: [{ type: String }],
+    packs: [{ type: String }],
     rules: [rule],
     ancestryPoints: { type: Number },
     logo: { type: String },

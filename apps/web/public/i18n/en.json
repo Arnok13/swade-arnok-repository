@@ -43,7 +43,9 @@
     "duplicateTitle": "Duplicate “{{ name }}”",
     "copyName": "Name of the copy",
     "copyOf": "{{ name }} (copy)",
-    "copyCharacters": "Copy the characters too"
+    "copyCharacters": "Copy the characters too",
+    "packs": "Compendiums of my worlds",
+    "noPacks": "No compendium imported (see “Game content”)."
   },
   "common": {
     "save": "Save",
@@ -119,7 +121,10 @@
       "background": {
         "invalid": "Unusable background picture. Choose a PNG, JPEG or WebP file."
       },
-      "ancestry-points": "The ancestry point total must be a whole number between -10 and 20."
+      "ancestry-points": "The ancestry point total must be a whole number between -10 and 20.",
+      "pack": {
+        "unknown": "A chosen compendium is not recognised."
+      }
     },
     "foundry": {
       "path": {
@@ -175,7 +180,10 @@
     "imported": "Imported content",
     "nothing": "Nothing has been imported yet.",
     "version": "Version {{ version }}, imported on {{ date }}",
-    "english": "Elements keep the language of the module."
+    "english": "Elements keep the language of the module.",
+    "worlds": "Compendiums of my worlds",
+    "worldsHint": "Check the ones to import. Each universe then chooses those it uses.",
+    "importedOn": "Imported on {{ date }}"
   },
   "sources": {
     "core": "Core rules",

@@ -5,7 +5,9 @@ import {
   creationBudget,
   type CreationContext,
   elementRef,
+  type ImportedSource,
   isElementRef,
+  isPackSource,
   normalizeRef,
   parseElement,
   resolveCatalogue,
@@ -21,22 +23,26 @@ export class CatalogueService {
   constructor(
     @InjectModel(UNIVERSE_MODEL) private readonly universes: Model<UniverseRecord>,
     @InjectModel(ELEMENT_MODEL) private readonly elements: Model<ElementRecord>,
-    @InjectModel(SOURCE_MODEL) private readonly sources: Model<{ source: string }>,
+    @InjectModel(SOURCE_MODEL) private readonly sources: Model<ImportedSource>,
   ) {}
 
   async catalogue(universeId: string): Promise<Catalogue> {
-    const { companions, banned, versions } = await this.universe(universeId);
-    const wanted = SOURCES.filter((source) => source === 'core' || (companions as string[]).includes(source));
-    const imported = await this.sources.distinct('source');
+    const { companions, packs, banned, versions } = await this.universe(universeId);
+    const wanted = [
+      ...SOURCES.filter((source) => source === 'core' || (companions as string[]).includes(source)),
+      ...packs,
+    ];
+    const imported = await this.sources.find({ source: { $in: wanted } }).lean();
     const documents = await this.elements
       .find({ $or: [{ source: { $in: wanted } }, { universeId }] })
       .lean();
     const elements = documents.map(toElement);
 
     return {
-      elements: resolveCatalogue(elements, { companions, banned, versions }),
+      elements: resolveCatalogue(elements, { companions, packs, banned, versions }),
       abilities: elements.filter((element) => element.kind === 'ability'),
-      missingSources: wanted.filter((source) => !imported.includes(source)),
+      missingSources: wanted.filter((source) => !imported.some((candidate) => candidate.source === source)),
+      packs: imported.flatMap(({ source, title, world = '' }) => (isPackSource(source) ? [{ source, title, world }] : [])),
     };
   }
 
@@ -60,7 +66,7 @@ export class CatalogueService {
   }
 
   async chooseVersion(universeId: string, ref: unknown, source: unknown): Promise<void> {
-    const origin = [...SOURCES, 'universe' as const].find((candidate) => candidate === source);
+    const origin = isPackSource(source) ? source : [...SOURCES, 'universe' as const].find((candidate) => candidate === source);
     if (!isElementRef(ref) || !origin) reject([INVALID]);
     const universe = await this.universe(universeId);
     const others = universe.versions.filter((version) => version.ref !== ref);
@@ -93,8 +99,8 @@ export class CatalogueService {
     const universe = mongoose.isValidObjectId(id) ? await this.universes.findById(id).lean() : null;
     if (!universe) throw new NotFoundException();
     // Les univers anciens n'ont pas ces listes, et `lean()` n'applique pas de valeur par défaut.
-    const { companions = [], banned = [], versions = [], rules = [], ancestryPoints = 2 } = universe;
-    return { companions, banned, versions, rules, ancestryPoints };
+    const { companions = [], packs = [], banned = [], versions = [], rules = [], ancestryPoints = 2 } = universe;
+    return { companions, packs, banned, versions, rules, ancestryPoints };
   }
 
   private async own(universeId: string, id: string) {

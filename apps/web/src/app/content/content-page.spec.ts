@@ -46,7 +46,7 @@ describe('ContentPage', () => {
     await click('scan');
     const scan = http.expectOne('/api/foundry/scan');
     expect(scan.request.body).toEqual({ path: 'D:/MyFoundry' });
-    scan.flush({ dataPath: 'D:/MyFoundry/Data', modules: [core] });
+    scan.flush({ dataPath: 'D:/MyFoundry/Data', modules: [core], packs: [] });
     await fixture.whenStable();
     expect(page.textContent).toContain('Core Rules');
 
@@ -60,6 +60,31 @@ describe('ContentPage', () => {
     await fixture.whenStable();
     expect(page.querySelector('[data-source="core"]')?.textContent).toContain('138');
     expect(page.querySelector('[data-source="core"]')?.textContent).toContain('Atouts');
+  });
+
+  it('offers the compendiums of the worlds, and imports the checked ones', async () => {
+    const { fixture, http, page, click } = await render();
+    const pack = { source: 'world:etu/atouts', world: 'ETU', title: 'Atouts' };
+
+    await click('scan');
+    http.expectOne('/api/foundry/scan').flush({ dataPath: 'D:/Data', modules: [], packs: [{ ...pack, counts: { edge: 31 } }] });
+    await fixture.whenStable();
+    const box = page.querySelector('[data-pack="world:etu/atouts"]')!;
+    expect(box.textContent).toContain('31');
+    expect(page.querySelector<HTMLButtonElement>('[data-action="import"]')!.disabled).toBe(true);
+
+    box.querySelector<HTMLInputElement>('input')!.click();
+    await fixture.whenStable();
+    await click('import');
+    const request = http.expectOne('/api/foundry/import');
+    expect(request.request.body).toEqual({ path: 'D:/Data', sources: ['world:etu/atouts'] });
+    const imported = { ...pack, version: '', importedAt: '2027-01-02T10:00:00Z', counts: { edge: 31 } };
+    request.flush([imported]);
+    await fixture.whenStable();
+    http.expectOne('/api/foundry/imported').flush([imported]);
+    await fixture.whenStable();
+
+    expect(page.querySelector('[data-source="world:etu/atouts"]')?.textContent).toContain('ETU — Atouts');
   });
 
   it('explains a wrong folder', async () => {

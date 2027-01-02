@@ -1,6 +1,11 @@
 import {
   type AbilityValue,
   applyAbilityValues,
+  type ElementCounts,
+  type ElementSource,
+  type FoundryScan,
+  isPackSource,
+  type PackSource,
   type FoundryModule,
   FOUNDRY_MODULES,
   type GameElement,
@@ -10,14 +15,23 @@ import {
   toElement,
 } from '@swade-repo/rules';
 import { ClassicLevel } from 'classic-level';
-import { cp, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 
 interface Manifest {
   title?: string;
   version?: string;
-  packs?: { type?: string; path?: string }[];
+  system?: string;
+  packs?: Pack[];
+}
+
+interface Pack {
+  name?: string;
+  label?: string;
+  type?: string;
+  system?: string;
+  path?: string;
 }
 
 /**
@@ -60,27 +74,95 @@ export async function findModules(dataPath: string): Promise<FoundryModule[]> {
 export async function readElements(dataPath: string, source: Source): Promise<GameElement[]> {
   const moduleDirectory = resolve(dataPath, 'modules', FOUNDRY_MODULES[source]);
   const packs = (await readManifest(dataPath, source))?.packs ?? [];
-  const workspace = await mkdtemp(join(tmpdir(), 'swade-import-'));
   const elements: GameElement[] = [];
   /** Coûts des capacités d'ascendance, donnés par les tableaux des journaux de règles. */
   const values: AbilityValue[] = [];
 
-  try {
-    for (const [index, pack] of packs.entries()) {
-      if ((pack.type !== 'Item' && pack.type !== 'JournalEntry') || !pack.path) continue;
-      const original = resolve(moduleDirectory, pack.path);
-      // Le manifeste ne doit pas faire lire hors de son module.
-      if (!original.startsWith(moduleDirectory + sep) || !(await isDirectory(original))) continue;
-
-      const copy = join(workspace, String(index));
-      await cp(original, copy, { recursive: true, filter: (file) => basename(file) !== 'LOCK' });
+  await withCopies(async (copyOf) => {
+    for (const pack of packs) {
+      if (pack.type !== 'Item' && pack.type !== 'JournalEntry') continue;
+      const copy = await copyOf(moduleDirectory, pack.path);
+      if (!copy) continue;
       if (pack.type === 'Item') elements.push(...(await readPack(copy, source)));
       else values.push(...(await readAbilityValues(copy)));
     }
+  });
+  return applyAbilityValues(elements, values);
+}
+
+/** Compendiums d'objets des mondes SWADE qui contiennent de quoi créer un personnage. */
+export async function findPacks(dataPath: string): Promise<FoundryScan['packs']> {
+  const worlds = await readdir(join(dataPath, 'worlds'), { withFileTypes: true }).catch(() => []);
+  const found: FoundryScan['packs'] = [];
+
+  await withCopies(async (copyOf) => {
+    for (const { name: world } of worlds.filter((entry) => entry.isDirectory())) {
+      for (const { source, directory, path, ...info } of await worldPacks(dataPath, world)) {
+        const copy = await copyOf(directory, path);
+        // Un compendium abîmé ne doit pas empêcher de lire les autres.
+        const elements = copy ? await readPack(copy, source).catch(() => []) : [];
+        if (elements.length) found.push({ source, ...info, counts: countKinds(elements) });
+      }
+    }
+  });
+  return found.sort((a, b) => a.world.localeCompare(b.world, 'fr') || a.title.localeCompare(b.title, 'fr'));
+}
+
+/** Un compendium déclaré par son monde, ou `undefined` s'il n'existe pas. */
+export async function readWorldPack(
+  dataPath: string,
+  source: PackSource,
+): Promise<{ world: string; title: string; elements: GameElement[] } | undefined> {
+  const world = source.slice('world:'.length).split('/')[0]!;
+  const pack = (await worldPacks(dataPath, world)).find((candidate) => candidate.source === source);
+  if (!pack) return undefined;
+
+  let elements: GameElement[] = [];
+  await withCopies(async (copyOf) => {
+    const copy = await copyOf(pack.directory, pack.path);
+    if (copy) elements = await readPack(copy, source);
+  });
+  return { world: pack.world, title: pack.title, elements };
+}
+
+export function countKinds(elements: readonly GameElement[]): ElementCounts {
+  const counts: ElementCounts = {};
+  for (const { kind } of elements) counts[kind] = (counts[kind] ?? 0) + 1;
+  return counts;
+}
+
+async function worldPacks(dataPath: string, id: string) {
+  const directory = resolve(dataPath, 'worlds', id);
+  const manifest = await readJson<Manifest>(join(directory, 'world.json'));
+  if (manifest?.system !== 'swade') return [];
+
+  return (manifest.packs ?? []).flatMap(({ name, label, type, system, path }) => {
+    const source = `world:${id}/${name}`;
+    if (type !== 'Item' || (system && system !== 'swade') || !isPackSource(source)) return [];
+    return [{ source, world: manifest.title ?? id, title: label ?? name!, directory, path }];
+  });
+}
+
+/** Prête une fonction qui copie un compendium dans un dossier temporaire, effacé ensuite. */
+async function withCopies(
+  use: (copyOf: (root: string, path: string | undefined) => Promise<string | undefined>) => Promise<void>,
+): Promise<void> {
+  const workspace = await mkdtemp(join(tmpdir(), 'swade-import-'));
+  let count = 0;
+  try {
+    await use(async (root, path) => {
+      if (!path) return undefined;
+      const original = resolve(root, path);
+      // Le manifeste ne doit pas faire lire hors de son module ou de son monde.
+      if (!original.startsWith(root + sep) || !(await isDirectory(original))) return undefined;
+
+      const copy = join(workspace, String(count++));
+      await cp(original, copy, { recursive: true, filter: (file) => basename(file) !== 'LOCK' });
+      return copy;
+    });
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
-  return applyAbilityValues(elements, values);
 }
 
 async function readAbilityValues(directory: string): Promise<AbilityValue[]> {
@@ -95,7 +177,7 @@ async function readAbilityValues(directory: string): Promise<AbilityValue[]> {
   }
 }
 
-async function readPack(directory: string, source: Source): Promise<GameElement[]> {
+async function readPack(directory: string, source: ElementSource): Promise<GameElement[]> {
   const db = new ClassicLevel<string, Record<string, unknown>>(directory, { valueEncoding: 'json' });
   try {
     // Les clés `!items!<id>`, et les effets `!items.effects!<item>.<effet>` qu'ils portent.
@@ -105,7 +187,10 @@ async function readPack(directory: string, source: Source): Promise<GameElement[
       effects.set(item, [...(effects.get(item) ?? []), effect]);
     }
     const documents = await db.values({ gte: '!items!', lt: '!items"' }).all();
-    return documents.flatMap((document) => toElement(source, document, effects.get(String(document['_id']))) ?? []);
+    return documents.flatMap((document) =>
+      // Les « #[CF_tempEntity] » sont des restes du module Compendium Folders.
+      String(document['name']).startsWith('#[CF_') ? [] : (toElement(source, document, effects.get(String(document['_id']))) ?? []),
+    );
   } finally {
     await db.close();
   }
